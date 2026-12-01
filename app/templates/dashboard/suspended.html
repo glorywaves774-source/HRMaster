@@ -1,0 +1,26 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Workspace unavailable{% endblock %}
+{% block body %}
+<main class="error-page" id="main">
+  <div class="card" style="max-width:480px">
+    <div class="card-body empty-state">
+      <div class="empty-icon" style="color:var(--danger);background:var(--danger-bg)">{{ icon('ban', 'icon-xl') }}</div>
+      {% if org.billing_locked %}
+      <h3>{{ org.name }} is paused for non-payment</h3>
+      <p>{{ org.suspended_reason or 'The subscription is unpaid.' }} Your data is safe and has not been deleted.
+        {% if current_user.has_permission('billing.manage') %}Pay the open invoice to reactivate the workspace straight away.{% else %}Ask your organization administrator to settle the invoice under Billing.{% endif %}</p>
+      {% if current_user.has_permission('billing.manage') %}<a class="btn btn-primary" href="{{ url_for('billing.index') }}">{{ icon('credit-card', 'icon-sm') }}Go to billing</a>{% endif %}
+      {% elif org.status == 'cancelled' %}
+      <h3>{{ org.name }}'s subscription has ended</h3>
+      <p>Your data is kept safely.{% if current_user.has_permission('billing.manage') %} Choose a plan to start again.{% else %} Ask your administrator to renew the subscription.{% endif %}</p>
+      {% if current_user.has_permission('billing.manage') %}<a class="btn btn-primary" href="{{ url_for('billing.index') }}">{{ icon('credit-card', 'icon-sm') }}Renew subscription</a>{% endif %}
+      {% else %}
+      <h3>{{ org.name }} is currently suspended</h3>
+      <p>Access to this workspace has been paused by HRMaster+. Your data is safe and has not been deleted. Your organization administrator can contact HRMaster+ support to restore access.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('auth.logout') }}" class="mt-2">{{ post_form.csrf_token }}<button class="btn btn-secondary" type="submit">{{ icon('log-out', 'icon-sm') }}Sign out</button></form>
+    </div>
+  </div>
+</main>
+{% endblock %}

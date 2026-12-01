@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "relations/_macros.html" import status_badge, case_badges, outcome_badge with context %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Cases</h1><p>Only cases you have access to are listed.</p></div>
+  {% if current_user.has_permission('relations.manage') %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('relations.new_case') }}">{{ icon('plus') }}Open a case</a></div>{% endif %}</div>
+<section class="card"><form method="get" class="card-body filter-bar" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Reference, name or title" aria-label="Search cases">
+  <select name="kind" aria-label="Type" data-autosubmit><option value="">All types</option><option value="disciplinary" {% if kind == 'disciplinary' %}selected{% endif %}>Disciplinary</option><option value="grievance" {% if kind == 'grievance' %}selected{% endif %}>Grievance</option></select>
+  <select name="status" aria-label="Status" data-autosubmit><option value="active" {% if status == 'active' %}selected{% endif %}>Open</option><option value="all" {% if status == 'all' %}selected{% endif %}>All</option>{% for k, l in statuses %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="btn btn-secondary" type="submit">{{ icon('search', 'icon-sm') }}Filter</button>
+</form></section>
+<section class="card">
+  {% if rows %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Case</th><th>Employee</th><th>Category</th><th>Status</th><th>Outcome</th><th>Opened</th></tr></thead><tbody>
+  {% for c in rows %}<tr>
+    <td data-label="Case"><a href="{{ url_for('relations.case', cid=c.id) }}"><strong class="mono">{{ c.reference }}</strong></a><div class="small">{{ c.title }}</div><div class="flex gap-1" style="flex-wrap:wrap;margin-top:4px">{{ case_badges(c) }}</div></td>
+    <td data-label="Employee">{{ c.employee.full_name }}<div class="meta">{{ c.employee.department.name if c.employee.department else '' }}</div></td>
+    <td data-label="Category">{{ c.category_label }}</td>
+    <td data-label="Status">{{ status_badge(c) }}{% if c.handler %}<div class="meta">{{ c.handler.full_name }}</div>{% else %}<div class="meta">No handler</div>{% endif %}</td>
+    <td data-label="Outcome">{{ outcome_badge(c) or '—' }}</td>
+    <td data-label="Opened">{{ c.created_at|localtime('%d %b %Y') }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('folder-open', 'No cases match', 'Try another filter.' if q or kind or status != 'active' else 'There are no open cases.') }}{% endif %}
+</section>
+{% endblock %}

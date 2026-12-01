@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}{{ 'Edit department' if department else 'New department' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Departments', url_for('structure.departments')), (department.name if department else 'New department', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit ' ~ department.name if department else 'New department' }}</h1><p>The department head can view staff in this department and approve their requests.</p></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.name, required=True, placeholder="e.g. Academics") }}{{ field(form.code, placeholder="e.g. ACAD") }}{{ field(form.parent_id) }}{{ field(form.head_employee_id) }}</div>
+    {{ field(form.description, rows=3) }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('structure.departments') }}">Cancel</a><button class="btn btn-primary" type="submit">Save department</button></div>
+</form>
+{% endblock %}

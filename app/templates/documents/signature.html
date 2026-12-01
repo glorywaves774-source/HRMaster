@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% from "documents/_macros.html" import sig_badge with context %}
+{% block title %}Certificate · {{ r.title }}{% endblock %}
+{% block content %}
+<div class="no-print">
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Signatures', url_for('documents.signatures')), (r.title, None)]) }}
+<div class="page-header"><div><h1>{{ r.title }}</h1><p>{{ r.employee.full_name }} · {{ provider.label }}</p><div style="margin-top:var(--space-2)">{{ sig_badge(r) }}</div></div>
+  <div class="page-actions">
+    {% if r.letter %}<a class="btn btn-ghost" href="{{ url_for('documents.letter', lid=r.letter_id) }}">{{ icon('file-text', 'icon-sm') }}Open the letter</a>
+    {% elif r.employee_document %}<a class="btn btn-ghost" href="{{ url_for('employees.download_document', employee_id=r.employee_id, document_id=r.employee_document_id) }}?inline=1" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}Open the document</a>{% endif %}
+    <a class="btn btn-secondary" href="{{ url_for('documents.signature', sid=r.id, verify=1) }}">{{ icon('shield-check', 'icon-sm') }}Verify integrity</a>
+    <button class="btn btn-secondary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print certificate</button></div></div>
+{% if check %}<div class="alert {{ 'alert-success' if check.matches else 'alert-danger' }}">{{ icon('shield-check' if check.matches else 'triangle-alert') }}<div>{% if check.matches %}<strong>Intact.</strong> The document today has exactly the same fingerprint as when it was sent{% if r.signed_at %} and signed{% endif %}.{% else %}<strong>Changed.</strong> The document's fingerprint no longer matches — it has been altered or is missing since the request was made.{% endif %}</div></div>{% endif %}
+</div>
+<article class="card certificate">
+  <header><div class="cert-title">{{ icon('badge-check') }}<div><strong>Certificate of completion</strong><div class="small muted">Electronic signature record · {{ current_user.organization.name }}</div></div></div><span class="mono small">#{{ r.id }}</span></header>
+  <dl class="cert-grid">
+    <div><dt>Document</dt><dd>{{ r.title }}{% if r.letter %} <span class="mono">({{ r.letter.reference }})</span>{% endif %}</dd></div>
+    <div><dt>Signer</dt><dd>{{ r.employee.full_name }} · staff no. {{ r.employee.employee_number }}</dd></div>
+    <div><dt>Status</dt><dd>{{ r.status_label }}</dd></div>
+    <div><dt>Signing method</dt><dd>{{ provider.label }}{% if r.evidence %} — {{ r.evidence.method }}{% endif %}</dd></div>
+    <div><dt>Document fingerprint (SHA-256) when sent</dt><dd class="mono hash">{{ r.document_sha256 }}</dd></div>
+    {% if r.evidence %}<div><dt>Fingerprint at signing</dt><dd class="mono hash">{{ r.evidence.sha256_at_signing }}</dd></div>{% endif %}
+  </dl>
+  <h3>Events</h3>
+  <ol class="cert-events">
+    <li><span>{{ r.requested_at|localtime('%d %b %Y, %H:%M:%S') }}</span><span>Sent by {{ r.requested_by.full_name if r.requested_by else '—' }}{% if r.message %} — “{{ r.message }}”{% endif %}. Expires {{ r.expires_on.strftime('%d %b %Y') }}.</span></li>
+    {% if r.viewed_at %}<li><span>{{ r.viewed_at|localtime('%d %b %Y, %H:%M:%S') }}</span><span>Opened by the signer</span></li>{% endif %}
+    {% if r.signed_at %}<li><span>{{ r.signed_at|localtime('%d %b %Y, %H:%M:%S') }}</span><span>Signed as “{{ r.signer_name }}” from the account {{ r.evidence.account_email if r.evidence else '' }}{% if r.evidence and r.evidence.ip_hash %}; network fingerprint {{ r.evidence.ip_hash[:12] }}{% endif %}{% if r.evidence and r.evidence.user_agent %}; browser: {{ r.evidence.user_agent[:90] }}{% endif %}</span></li>{% endif %}
+    {% if r.status == 'declined' %}<li><span>{{ r.closed_at|localtime('%d %b %Y, %H:%M:%S') }}</span><span>Declined: {{ r.decline_reason }}</span></li>{% endif %}
+    {% if r.status == 'cancelled' %}<li><span>{{ r.closed_at|localtime('%d %b %Y, %H:%M:%S') }}</span><span>Cancelled: {{ r.decline_reason }}</span></li>{% endif %}
+    {% if r.effective_status == 'expired' %}<li><span>{{ r.expires_on.strftime('%d %b %Y') }}</span><span>Expired without a signature</span></li>{% endif %}
+  </ol>
+  <p class="small muted">The signer confirmed with their own HRMaster+ password and typed their full name. The fingerprint is checked at signing; any later change to the document makes “Verify integrity” fail. Network addresses are stored only as a keyed hash.</p>
+</article>
+{% if r.effective_status == 'pending' %}<section class="card no-print"><form method="post" action="{{ url_for('documents.cancel_signature', sid=r.id) }}" class="card-body approval-decline" data-confirm="The employee can no longer sign it." data-confirm-title="Cancel this request?">{{ post_form.csrf_token }}
+  <input type="text" name="reason" maxlength="500" placeholder="Reason (optional)" aria-label="Reason for cancelling" class="input-sm" style="flex:1"><button class="btn btn-ghost btn-sm" type="submit">Cancel request</button></form></section>{% endif %}
+{% endblock %}

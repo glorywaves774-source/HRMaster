@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, breadcrumbs with context %}
+{% block title %}Offer link{% endblock %}
+{% block content %}
+{% set app = offer.application %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index')), (app.candidate.full_name, url_for('recruitment.application', app_id=app.id)), ('Offer link', None)]) }}
+<div class="page-header"><div><h1>Offer {{ offer.reference }} issued</h1><p>Send this private link to {{ app.candidate.full_name }} ({{ app.candidate.email }}). They can read, print and accept or decline the offer — no account needed.</p></div></div>
+<section class="card" style="max-width:820px"><div class="card-body form">
+  <div class="field"><label for="offer-link">Response link</label>
+    <div class="flex gap-2"><input id="offer-link" class="mono" readonly value="{{ link }}"><button type="button" class="btn btn-primary" data-copy="#offer-link">{{ icon('copy', 'icon-sm') }}Copy</button></div>
+    <span class="hint">Shown once. It works until {{ offer.expires_on.strftime('%d %b %Y') }} or until the candidate responds. If it's lost, create a new link from the application (the old one stops working).</span></div>
+  <div class="flex gap-2"><a class="btn btn-secondary" href="mailto:{{ app.candidate.email }}?subject={{ ('Offer of employment — ' ~ (offer.position.title if offer.position else app.vacancy.title))|urlencode }}&body={{ ('Dear ' ~ app.candidate.first_name ~ ',\n\nPlease find your offer of employment at the link below. You can read, print and accept it online.\n\n' ~ link ~ '\n\nKind regards,\n' ~ current_user.full_name)|urlencode }}">{{ icon('mail', 'icon-sm') }}Open in email</a>
+    <a class="btn btn-ghost" href="{{ url_for('recruitment.application', app_id=app.id) }}#offer">Back to application</a></div>
+</div></section>
+{% endblock %}

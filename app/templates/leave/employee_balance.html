@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state, breadcrumbs with context %}
+{% from "leave/_macros.html" import leave_status, type_dot, period with context %}
+{% block title %}Leave · {{ employee.full_name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave balances', url_for('leave.balances', year=year)), (employee.full_name, None)]) }}
+<div class="page-header"><div><h1>{{ employee.full_name }}</h1><p>Leave {{ year }} · hired {{ employee.hire_date|date }} · <a href="{{ url_for('employees.show', employee_id=employee.id) }}">Profile</a></p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('leave.record', employee_id=employee.id) }}">{{ icon('plus') }}Record leave</a></div></div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Balances {{ year }}</h2></div>
+      {% if balances %}
+      <div class="table-wrap"><table class="table table-stack">
+        <thead><tr><th>Type</th><th class="num">Entitled</th><th class="num">Adjust.</th><th class="num">Taken</th><th class="num">Pending</th><th class="num">Available</th></tr></thead>
+        <tbody>{% for b in balances %}<tr><td class="cell-primary">{{ type_dot(b.leave_type) }} <strong>{{ b.leave_type.name }}</strong></td>
+          <td data-label="Entitled" class="num">{{ d1(b.entitled) }}</td><td data-label="Adjust." class="num">{{ d1(b.adjustments) }}</td>
+          <td data-label="Taken" class="num">{{ d1(b.taken) }}</td><td data-label="Pending" class="num">{{ d1(b.pending) }}</td>
+          <td data-label="Available" class="num"><strong>{{ d1(b.available) }}</strong></td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<div class="card-body small muted">No leave types with yearly balances apply to this employee.</div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Requests</h2></div>
+      {% if requests %}<ul class="list">{% for r in requests %}<li class="list-item" style="justify-content:space-between;align-items:center">
+        <div><a href="{{ url_for('leave.request_detail', rid=r.id) }}">{{ type_dot(r.leave_type) }} <strong>{{ r.leave_type.name }}</strong></a><div class="meta">{{ period(r) }} · {{ d1(r.days) }} days</div></div>{{ leave_status(r) }}</li>{% endfor %}</ul>
+      {% else %}<div class="card-body small muted">No leave requests.</div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Adjustments</h2></div>
+      {% if adjustments %}<ul class="list">{% for a in adjustments %}<li class="list-item"><div style="flex:1"><strong>{{ '+' if a.days > 0 }}{{ d1(a.days) }}</strong> {{ a.leave_type.name }} ({{ a.year }}) {{ badge(a.kind.replace('_', ' ')|capitalize, 'neutral', False) }}<div class="meta">{{ a.reason }} · {{ a.created_by.full_name if a.created_by else 'System' }} · {{ a.created_at|dt }}</div></div></li>{% endfor %}</ul>
+      {% else %}<div class="card-body small muted">No adjustments.</div>{% endif %}
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><div><h3>Adjust balance</h3><p>For opening balances when migrating, corrections, or encashed leave (negative). Audited.</p></div></div>
+      {% if form.leave_type_id.choices|length > 1 %}
+      <form method="post" class="card-body form">
+        {{ form.csrf_token }}
+        {{ field(form.leave_type_id) }}
+        <div class="form-grid">{{ field(form.year, inputmode="numeric") }}{{ field(form.days, inputmode="decimal") }}</div>
+        {{ field(form.kind) }}
+        {{ field(form.reason, placeholder="e.g. Balance brought forward from previous system") }}
+        <div><button class="btn btn-primary" type="submit">Save adjustment</button></div>
+      </form>
+      {% else %}<div class="card-body small muted">No balance-tracked leave types.</div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "performance/_list.html" import appraisal_rows with context %}
+{% block title %}Performance{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Performance</h1><p>Your appraisals, objectives and development plan.</p></div>
+  {% if current_user.has_permission('performance.manage') %}<div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('performance.cycles') }}">{{ icon('settings', 'icon-sm') }}Manage cycles</a></div>{% endif %}</div>
+{% if review %}
+<section class="card"><div class="card-header"><h2>Waiting for your review</h2>{{ badge(review|length ~ '', 'warning') }}</div>
+  {{ appraisal_rows(review, waiting) }}</section>
+{% endif %}
+<section class="card"><div class="card-header"><h2>My appraisals</h2></div>
+  {% if not employee %}{{ empty_state('user-x', 'Your login is not linked to an employee record', 'Ask HR to link your account.') }}
+  {% elif mine %}{{ appraisal_rows(mine, waiting, False) }}
+  {% else %}{{ empty_state('target', 'No appraisals yet', 'When HR starts an appraisal cycle, yours will appear here.') }}{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% from "attendance/_macros.html" import state_badge with context %}
+{% block title %}Attendance register{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Attendance register', None)]) }}
+<div class="page-header">
+  <div><h1>Attendance register</h1><p>{{ d.strftime('%A, %d %B %Y') }}{% if d == today %} · today{% endif %}{% if holiday %} · {{ badge(holiday.name, 'info') }}{% endif %}</p></div>
+  <div class="page-actions">
+    {% if pending %}<a class="btn btn-secondary" href="{{ url_for('attendance.corrections') }}">{{ icon('list-checks') }}{{ pending }} correction(s) to review</a>{% endif %}
+    <a class="btn btn-secondary" href="{{ url_for('attendance.reports') }}">{{ icon('chart-column') }}Reports</a>
+  </div>
+</div>
+<div class="grid grid-4 mb-4">
+  {% set present = counts.get('present', 0) + counts.get('late', 0) + counts.get('in', 0) %}
+  <a class="card stat-card" href="{{ url_for('attendance.register', date=d.isoformat(), state='present', department=dept) }}" style="color:inherit;text-decoration:none"><span class="stat-label">Present</span><div class="stat-value">{{ present }}</div><span class="stat-meta">{{ counts.get('in', 0) }} still clocked in</span></a>
+  <a class="card stat-card" href="{{ url_for('attendance.register', date=d.isoformat(), state='late', department=dept) }}" style="color:inherit;text-decoration:none"><span class="stat-label">Late</span><div class="stat-value">{{ counts.get('late', 0) }}</div><span class="stat-meta">After the grace period</span></a>
+  <a class="card stat-card" href="{{ url_for('attendance.register', date=d.isoformat(), state='absent', department=dept) }}" style="color:inherit;text-decoration:none"><span class="stat-label">Absent</span><div class="stat-value">{{ counts.get('absent', 0) }}</div><span class="stat-meta">{{ counts.get('not_yet', 0) }} not yet due</span></a>
+  <a class="card stat-card" href="{{ url_for('attendance.register', date=d.isoformat(), state='on_leave', department=dept) }}" style="color:inherit;text-decoration:none"><span class="stat-label">On leave / off</span><div class="stat-value">{{ counts.get('on_leave', 0) + counts.get('rest_day', 0) + counts.get('holiday', 0) }}</div><span class="stat-meta">{{ counts.get('on_leave', 0) }} on approved leave</span></a>
+</div>
+<section class="card">
+  <form class="table-toolbar" method="get">
+    <a class="btn btn-ghost btn-sm btn-icon" href="{{ url_for('attendance.register', date=prev.isoformat(), department=dept) }}" aria-label="Previous day">{{ icon('chevron-left', 'icon-sm') }}</a>
+    <input type="date" name="date" value="{{ d.isoformat() }}" data-autosubmit aria-label="Date" style="width:auto">
+    <a class="btn btn-ghost btn-sm btn-icon" href="{{ url_for('attendance.register', date=next.isoformat(), department=dept) }}" aria-label="Next day">{{ icon('chevron-right', 'icon-sm') }}</a>
+    {% if d != today %}<a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.register', department=dept) }}">Today</a>{% endif %}
+    {% if departments %}<select name="department" data-autosubmit aria-label="Department"><option value="">All departments</option>{% for x in departments %}<option value="{{ x.id }}" {% if dept == x.id|string %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>{% endif %}
+    <select name="state" data-autosubmit aria-label="Status">
+      <option value="">Everyone</option>
+      {% for k in ['present', 'late', 'in', 'absent', 'on_leave', 'not_yet', 'rest_day', 'holiday', 'no_schedule'] %}<option value="{{ k }}" {% if state == k %}selected{% endif %}>{{ att_state[k][0] }}</option>{% endfor %}
+    </select>
+  </form>
+  {% if rows %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Schedule</th><th>In</th><th>Out</th><th class="num">Worked</th><th class="num">Late</th><th class="num">Overtime</th><th>Status</th>{% if can_edit %}<th class="actions"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
+    <tbody>{% for r in rows %}{% set rec = r.record %}<tr>
+      <td class="cell-primary"><a class="cell-user" href="{{ url_for('attendance.employee_history', employee_id=r.employee.id) }}" style="color:inherit;text-decoration:none">{{ emp_avatar(r.employee) }}<div><strong>{{ r.employee.full_name }}</strong><div class="meta">{{ r.employee.department.name if r.employee.department else '' }}</div></div></a></td>
+      <td data-label="Schedule" class="small nowrap">{{ r.schedule.hours_label if r.schedule else '—' }}</td>
+      <td data-label="In" class="mono">{{ rec.clock_in_at|localtime if rec else '—' }}</td>
+      <td data-label="Out" class="mono">{{ rec.clock_out_at|localtime if rec else '—' }}</td>
+      <td data-label="Worked" class="num">{{ fmt_minutes(rec.worked_minutes) if rec and rec.clock_out_at else '—' }}</td>
+      <td data-label="Late" class="num">{{ fmt_minutes(rec.late_minutes) if rec and rec.late_minutes else '—' }}</td>
+      <td data-label="Overtime" class="num">{{ fmt_minutes(rec.overtime_minutes) if rec and rec.overtime_minutes else '—' }}</td>
+      <td data-label="Status">{{ state_badge(r.state) }}{% if r.leave %} <span class="small muted">{{ r.leave.leave_type.name }}</span>{% endif %}{% if rec and rec.early_minutes %} {{ badge('Left ' ~ fmt_minutes(rec.early_minutes) ~ ' early', 'warning') }}{% endif %}{% if rec and rec.source in ('device', 'import', 'api') %} <span title="From time clock{{ ' via API' if rec.source == 'api' }}">{{ icon('fingerprint', 'icon-sm muted') }}</span>{% endif %}</td>
+      {% if can_edit %}<td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.edit_record', employee_id=r.employee.id, date=d.isoformat()) }}">{{ icon('pencil', 'icon-sm') }}{{ 'Edit' if rec else 'Record' }}</a></td>{% endif %}
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('calendar-check', 'Nobody to show', 'No employees in your scope match this date and filter.') }}{% endif %}
+</section>
+{% endblock %}

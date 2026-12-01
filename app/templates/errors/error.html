@@ -1,0 +1,14 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<main class="error-page" id="main">
+  <div>
+    <div class="error-code">{{ code }}</div>
+    <h1 class="mt-4">{{ title }}</h1>
+    <p class="muted mt-2">{{ message }}</p>
+    <div class="flex gap-2 mt-6" style="justify-content:center">
+      <a class="btn btn-primary" href="{{ url_for('public.index') if not current_user.is_authenticated else (url_for('platform.index') if current_user.is_platform_user else url_for('dashboard.index')) }}">Go home</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

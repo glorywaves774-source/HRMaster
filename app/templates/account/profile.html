@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, password_field, icon, avatar with context %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="flex items-center gap-4">{{ avatar(current_user, 'avatar-lg') }}<div><h1>{{ current_user.full_name }}</h1><p>{{ current_user.email }} · {{ current_user.role.name }}</p></div></div>
+</div>
+<div class="grid grid-2">
+  <form method="post" action="{{ url_for('account.profile') }}" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-header"><div><h2>Profile</h2><p>Your name as colleagues see it.</p></div></div>
+    <div class="card-body form">
+      {{ field(form.full_name, autocomplete="name") }}
+      {{ field(form.job_title) }}
+      {{ field(form.phone, autocomplete="tel") }}
+      <div class="field"><label>Email</label><input type="email" value="{{ current_user.email }}" disabled><span class="hint">Contact an administrator to change your sign-in email.</span></div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">Save profile</button></div>
+  </form>
+  <form method="post" action="{{ url_for('account.change_password') }}" class="card" novalidate>
+    {{ pw_form.csrf_token }}
+    <div class="card-header"><div><h2>Password</h2><p>{% if current_user.password_changed_at %}Last changed {{ current_user.password_changed_at|date }}{% else %}Use a strong, unique password.{% endif %}</p></div></div>
+    <div class="card-body form">
+      {{ password_field(pw_form.current_password) }}
+      {{ password_field(pw_form.password, hint="At least 10 characters, with letters and numbers.", autocomplete="new-password") }}
+      {{ password_field(pw_form.confirm, autocomplete="new-password") }}
+    </div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">{{ icon('lock', 'icon-sm') }}Change password</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "training/_macros.html" import session_when, seats_badge, cert_badge with context %}
+{% block title %}Training{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Training &amp; development</h1><p>Plan sessions, confirm places, record results and keep certificates current.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('training.reports') }}">{{ icon('chart-column', 'icon-sm') }}Cost report</a><a class="btn btn-primary" href="{{ url_for('training.new_session') }}">{{ icon('plus') }}Schedule a session</a></div></div>
+<div class="grid grid-4">
+  <a class="card stat-card" href="{{ url_for('training.approvals') }}"><div class="stat-top"><span class="stat-label">Awaiting approval</span><span class="stat-icon">{{ icon('inbox') }}</span></div><div class="stat-value">{{ o.pending }}</div><div class="stat-meta">training requests</div></a>
+  <a class="card stat-card" href="{{ url_for('training.certificates', show='expiring') }}"><div class="stat-top"><span class="stat-label">Certificates expiring</span><span class="stat-icon">{{ icon('triangle-alert') }}</span></div><div class="stat-value">{{ o.expiring|length }}</div><div class="stat-meta">expired or within 60 days</div></a>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Completed in {{ year }}</span><span class="stat-icon teal">{{ icon('graduation-cap') }}</span></div><div class="stat-value">{{ o.completed_ytd }}</div><div class="stat-meta">participant completions</div></div>
+  <a class="card stat-card" href="{{ url_for('training.reports') }}"><div class="stat-top"><span class="stat-label">Spend in {{ year }}</span><span class="stat-icon">{{ icon('wallet') }}</span></div><div class="stat-value">GH₵{{ '{:,.2f}'.format(o.cost_ytd) }}</div><div class="stat-meta">completed sessions</div></a>
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-header"><h2>Upcoming sessions</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('training.calendar') }}">Calendar</a></div>
+    {% if o.upcoming %}<ul class="list">{% for s in o.upcoming %}
+      <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><a href="{{ url_for('training.session', sid=s.id) }}"><strong>{{ s.programme.title }}</strong></a>
+        <div class="meta">{{ session_when(s) }}{% if s.venue %} · {{ s.venue }}{% endif %}</div></div>{{ seats_badge(s, seats(s)) }}</li>
+    {% endfor %}</ul>
+    {% else %}{{ empty_state('calendar-days', 'Nothing scheduled', 'Create a programme, then schedule a session for it.', url_for('training.new_session'), 'Schedule a session') }}{% endif %}</section>
+  <section class="card"><div class="card-header"><h2>Certificates needing attention</h2>{% if o.unverified %}<a class="btn btn-ghost btn-sm" href="{{ url_for('training.certificates', show='unverified') }}">{{ o.unverified }} to verify</a>{% endif %}</div>
+    {% if o.expiring %}<ul class="list">{% for c in o.expiring %}
+      <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><a href="{{ url_for('employees.show', employee_id=c.employee_id) }}"><strong>{{ c.employee.full_name }}</strong></a><div class="meta">{{ c.name }}</div></div>{{ cert_badge(c) }}</li>
+    {% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No certificates expire in the next 60 days.</div>{% endif %}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% block title %}Tax and SSNIT rates{% endblock %}
+{% block content %}
+{% set cur = current_user.organization.currency %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), ('Tax and SSNIT rates', None)]) }}
+<div class="page-header"><div><h1>Tax and SSNIT rates</h1><p>Statutory rule sets are effective-dated and versioned. Each payroll run records the version it used, so old payslips can always be explained.</p></div></div>
+{% if not sets %}<section class="card">{{ empty_state('landmark', 'No statutory rules for your country yet', 'Payroll calculations are currently available for Ghana.') }}</section>{% endif %}
+{% for rs in sets %}
+<section class="card">
+  <div class="card-header"><div><h2>{{ rs.title }}</h2><p class="small muted">Version <span class="mono">{{ rs.code }}</span> · for pay periods ending on or after {{ rs.effective_from.strftime('%d %b %Y') }}</p></div>{% if current and rs.code == current.code %}{{ badge('In force today', 'success') }}{% endif %}</div>
+  <div class="card-body">
+    <div class="grid grid-2">
+      <div>
+        <h3>PAYE — monthly bands (resident)</h3>
+        <table class="table table-compact"><thead><tr><th>Chargeable income ({{ cur }})</th><th class="num">Rate</th></tr></thead><tbody>
+          {% for lo, hi, rate in rs.band_table() %}<tr><td>{% if hi is none %}Above {{ money(lo) }}{% elif loop.first %}First {{ money(hi) }}{% else %}Next {{ money(hi - lo) }} <span class="small muted">({{ money(lo) }} – {{ money(hi) }})</span>{% endif %}</td><td class="num">{{ '%g'|format(rate * 100) }}%</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+      <div>
+        <h3>Other rules</h3>
+        <dl class="kv" style="grid-template-columns:1fr auto">
+          <dt>Non-resident individuals</dt><dd>{{ '%g'|format(rs.nonresident_rate * 100) }}% flat</dd>
+          <dt>Casual workers</dt><dd>{{ '%g'|format(rs.casual_rate * 100) }}% final</dd>
+          <dt>Bonus ≤ {{ '%g'|format(rs.bonus_cap_pct * 100) }}% of annual basic</dt><dd>{{ '%g'|format(rs.bonus_rate * 100) }}% final</dd>
+          <dt>Overtime, junior staff (≤ {{ cur }} {{ money(rs.overtime_junior_annual_limit) }}/yr)</dt><dd>{{ '%g'|format(rs.overtime_low_rate * 100) }}% / {{ '%g'|format(rs.overtime_high_rate * 100) }}%</dd>
+          <dt>Non-resident bonus / overtime</dt><dd>{{ '%g'|format(rs.nonresident_bonus_overtime_rate * 100) }}%</dd>
+          <dt>SSNIT employee / employer</dt><dd>{{ '%g'|format(rs.ssnit_employee_rate * 100) }}% / {{ '%g'|format(rs.ssnit_employer_rate * 100) }}%</dd>
+          <dt>Tier 1 (SSNIT) / Tier 2</dt><dd>{{ '%g'|format(rs.tier1_rate * 100) }}% / {{ '%g'|format(rs.tier2_rate * 100) }}%</dd>
+          <dt>Insurable earnings (monthly)</dt><dd>{{ money(rs.ssnit_min_insurable) }} – {{ money(rs.ssnit_max_insurable) }}</dd>
+          <dt>Tier 3 / provident fund exempt up to</dt><dd>{{ '%g'|format(rs.pension_exempt_cap_pct * 100) }}% of basic</dd>
+        </dl>
+      </div>
+    </div>
+    {% if rs.notes %}<p class="small muted">{{ rs.notes }}</p>{% endif %}
+    <p class="small"><strong>Sources:</strong> {% for label, url in rs.sources %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  </div>
+</section>
+{% endfor %}
+<p class="small muted">Rates are maintained by HRMaster+ and checked against GRA and SSNIT publications. Personal reliefs are entered per employee from their GRA relief approval.</p>
+{% endblock %}

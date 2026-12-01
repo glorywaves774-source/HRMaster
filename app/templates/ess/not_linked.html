@@ -1,0 +1,6 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import empty_state with context %}
+{% block title %}Self-service{% endblock %}
+{% block content %}
+<section class="card">{{ empty_state('user-x', 'Your login is not linked to an employee record', 'Ask HR to link your account from your employee profile (Employment → Self-service login). Your profile, requests and documents will then appear here.') }}</section>
+{% endblock %}

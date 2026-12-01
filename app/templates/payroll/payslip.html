@@ -1,0 +1,100 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, brand_mark with context %}
+{% block title %}Payslip · {{ line.employee_name }} · {{ run.label }}{% endblock %}
+{% macro mask(v) -%}{% if v %}•••• {{ v[-4:] }}{% else %}—{% endif %}{%- endmacro %}
+{% macro row(label, value, neg=False, strong=False, sub=None) -%}
+<tr{% if strong %} class="ps-total"{% endif %}><td>{{ label }}{% if sub %}<div class="small muted">{{ sub }}</div>{% endif %}</td><td class="num">{% if neg %}−{% endif %}{{ money(value) }}</td></tr>
+{%- endmacro %}
+{% block content %}
+{% set f = line.figures %}
+{% set org = current_user.organization %}
+{% set cur = org.currency %}
+<div class="no-print">
+{% if current_user.has_permission('payroll.view') %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), (run.label, url_for('payroll.run', run_id=run.id)), (line.employee_name, None)]) }}
+{% else %}
+{{ breadcrumbs([('My payslips', url_for('payroll.me')), (run.label, None)]) }}
+{% endif %}
+<div class="page-header">
+  <div><h1>Payslip · {{ run.label }}</h1><p>{{ line.employee_name }} · {{ line.employee_number }}</p></div>
+  <div class="page-actions">
+    {% if run.status != 'approved' %}{{ badge('Draft — not final' if run.status in ('draft', 'submitted') else 'Withdrawn', 'warning' if run.status != 'reversed' else 'danger') }}{% endif %}
+    {% if line.status != 'error' %}<a class="btn btn-primary" href="{{ url_for('payroll.payslip_pdf', line_id=line.id) }}">{{ icon('file-down', 'icon-sm') }}Download PDF</a>{% endif %}
+    <button class="btn btn-secondary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print</button>
+  </div>
+</div>
+{% if line.status == 'error' %}<div class="alert alert-danger">{{ icon('circle-alert') }}<p>Not paid in this run: {{ line.warnings|join(' ') }}</p></div>{% endif %}
+</div>
+
+<article class="card payslip" aria-label="Payslip">
+  <header class="ps-head">
+    <div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}
+      <div><strong>{{ org.name }}</strong><div class="small muted">{{ org.address or '' }}</div></div></div>
+    <div class="ps-title"><div class="ps-kicker">Payslip</div><div class="ps-period">{{ run.label }}</div><div class="small muted">Paid {{ run.pay_date.strftime('%d %b %Y') }}</div></div>
+  </header>
+  <dl class="ps-meta">
+    <div><dt>Employee</dt><dd>{{ line.employee_name }}</dd></div>
+    <div><dt>Staff number</dt><dd>{{ line.employee_number }}</dd></div>
+    <div><dt>Department</dt><dd>{{ line.department_name or '—' }}</dd></div>
+    <div><dt>Position</dt><dd>{{ line.position_title or '—' }}</dd></div>
+    <div><dt>SSNIT / Ghana Card</dt><dd>{{ mask(line.ssnit_number or line.ghana_card_number) }}</dd></div>
+    <div><dt>TIN</dt><dd>{{ mask(line.tin or line.ghana_card_number) }}</dd></div>
+    <div><dt>Paid to</dt><dd>{% if line.payment_method == 'cash' %}Cash / cheque{% else %}{{ line.bank_name or '—' }} {{ mask(line.account_number) }}{% endif %}</dd></div>
+    <div><dt>Days paid</dt><dd>{{ f.days_payable }} of {{ f.days_total }}{% if f.days_unpaid_leave %} ({{ f.days_unpaid_leave }} unpaid leave){% endif %}{% if f.days_absent %} ({{ f.days_absent }} absent){% endif %}</dd></div>
+  </dl>
+  <div class="ps-cols">
+    <section>
+      <h2>Earnings</h2>
+      <table class="ps-table"><tbody>
+        {{ row('Basic salary', line.d('basic'), sub=('of ' ~ money(line.d('basic_monthly')) ~ ' full month') if line.d('basic') != line.d('basic_monthly') else None) }}
+        {% for e in f.earnings %}{{ row(e.name ~ ('' if e.taxable else ' (non-taxable)'), e.amount) }}{% endfor %}
+        {% if line.d('overtime') > 0 %}{{ row('Overtime', line.d('overtime')) }}{% endif %}
+        {% if line.d('bonus') > 0 %}{{ row('Bonus', line.d('bonus')) }}{% endif %}
+        {{ row('Gross pay', line.d('gross'), strong=True) }}
+      </tbody></table>
+    </section>
+    <section>
+      <h2>Deductions</h2>
+      <table class="ps-table"><tbody>
+        {% if line.d('ssnit_employee') > 0 %}{{ row('SSNIT (5.5%)', line.d('ssnit_employee')) }}{% endif %}
+        {% if line.d('pension_employee') > 0 %}{{ row('Tier 3 pension', line.d('pension_employee')) }}{% endif %}
+        {{ row('Income tax (PAYE)', line.d('paye'), sub={'graduated': 'Resident graduated rates', 'non_resident': 'Non-resident 25%', 'casual': 'Casual worker 5%'}[f.paye_method]) }}
+        {% if line.d('overtime_tax') > 0 %}{{ row('Overtime tax', line.d('overtime_tax')) }}{% endif %}
+        {% if line.d('bonus_tax') > 0 %}{{ row('Bonus tax', line.d('bonus_tax')) }}{% endif %}
+        {% for d in f.deductions %}{{ row(d.name, d.amount) }}{% endfor %}
+        {{ row('Total deductions', line.d('total_deductions'), strong=True) }}
+      </tbody></table>
+    </section>
+  </div>
+  <div class="ps-net"><span>Net pay</span><strong>{{ cur }} {{ money(line.d('net_pay')) }}</strong></div>
+  <div class="ps-cols ps-small">
+    <section>
+      <h3>Tax computation</h3>
+      <table class="ps-table"><tbody>
+        {{ row('Chargeable income', line.d('chargeable_income')) }}
+        {% if line.d('relief') > 0 %}{{ row('Personal reliefs (monthly)', line.d('relief')) }}{% endif %}
+        {% if line.d('pension_exempt') > 0 %}{{ row('Tier 3 exempt', line.d('pension_exempt')) }}{% endif %}
+        {% if line.d('bonus_concession') > 0 %}{{ row('Bonus taxed at 5%', line.d('bonus_concession')) }}{% endif %}
+      </tbody></table>
+    </section>
+    <section>
+      <h3>Employer contributions</h3>
+      <table class="ps-table"><tbody>
+        {{ row('SSNIT (13%)', line.d('ssnit_employer')) }}
+        {% if line.d('pension_employer') > 0 %}{{ row('Tier 3 pension', line.d('pension_employer')) }}{% endif %}
+      </tbody></table>
+    </section>
+    <section>
+      <h3>Year to date {{ run.year }}</h3>
+      <table class="ps-table"><tbody>
+        {{ row('Gross pay', ytd.gross) }}{{ row('SSNIT', ytd.ssnit_employee) }}{{ row('Tax', ytd.tax) }}{{ row('Net pay', ytd.net_pay) }}
+      </tbody></table>
+    </section>
+  </div>
+  <footer class="ps-foot small muted">
+    {% if f.notes %}<ul>{% for n in f.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+    {% if settings.payslip_note %}<p>{{ settings.payslip_note }}</p>{% endif %}
+    <p>Calculated with statutory rule set {{ f.rule_set }} (GRA PAYE · SSNIT). Amounts in {{ cur }}. Generated by HRMaster+.</p>
+  </footer>
+</article>
+{% endblock %}

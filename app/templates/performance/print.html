@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, brand_mark with context %}
+{% block title %}Appraisal · {{ a.employee.full_name }}{% endblock %}
+{% block content %}
+<div class="no-print page-header"><div><h1>Appraisal record</h1></div><div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('performance.appraisal', aid=a.id) }}">{{ icon('arrow-left', 'icon-sm') }}Back</a><button class="btn btn-primary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button></div></div>
+<article class="card payslip">
+  <header class="ps-head"><div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}<div><strong>{{ org.name }}</strong><div class="small muted">Performance appraisal</div></div></div>
+    <div class="ps-title"><div class="ps-kicker">{{ a.cycle.name }}</div><div class="ps-period">{{ a.employee.full_name }}</div><div class="small muted">{{ a.cycle.period_start.strftime('%d %b %Y') }} – {{ a.cycle.period_end.strftime('%d %b %Y') }}</div></div></header>
+  <dl class="ps-meta">
+    <div><dt>Staff number</dt><dd>{{ a.employee.employee_number }}</dd></div><div><dt>Position</dt><dd>{{ a.position_title or '—' }}</dd></div>
+    <div><dt>Department</dt><dd>{{ a.department_name or '—' }}</dd></div><div><dt>Reviewer</dt><dd>{{ a.reviewer.full_name if a.reviewer else 'HR' }}</dd></div></dl>
+  <h3>Objectives ({{ t.objectives_weight }}%)</h3>
+  <table class="ps-table"><tbody>{% for o in a.objectives %}<tr><td><strong>{{ o.title }}</strong> <span class="muted">({{ o.weight }}%)</span>{% if o.target %}<div class="small muted">Target: {{ o.target }}</div>{% endif %}{% if o.manager_comment %}<div class="small">{{ o.manager_comment }}</div>{% endif %}</td><td class="num">Self {{ o.self_rating or '—' }} · Mgr {{ o.manager_rating or '—' }}</td></tr>{% endfor %}</tbody></table>
+  <h3 style="margin-top:var(--space-4)">Competencies ({{ t.competencies_weight }}%)</h3>
+  <table class="ps-table"><tbody>{% for c in t.competencies or [] %}<tr><td>{{ c.name }}</td><td class="num">Self {{ a.self_competencies.get(c.name) or '—' }} · Mgr {{ a.manager_competencies.get(c.name) or '—' }}</td></tr>{% endfor %}</tbody></table>
+  {% if a.strengths %}<h3 style="margin-top:var(--space-4)">Strengths</h3>{{ a.strengths|paragraphs }}{% endif %}
+  {% if a.improvements %}<h3>Areas to improve</h3>{{ a.improvements|paragraphs }}{% endif %}
+  {% if a.manager_summary %}<h3>Manager's comment</h3>{{ a.manager_summary|paragraphs }}{% endif %}
+  {% if a.development %}<h3>Development plan</h3><ul>{% for d in a.development %}<li>{{ d.need }} — {{ d.type_label }}{% if d.action %}: {{ d.action }}{% endif %}{% if d.due_date %} (by {{ d.due_date.strftime('%d %b %Y') }}){% endif %}</li>{% endfor %}</ul>{% endif %}
+  <div class="ps-net"><span>Overall score {{ a.overall_score or '—' }}</span><strong>{% if a.final_rating %}{{ a.final_rating }} · {{ a.rating_label }}{% else %}In progress{% endif %}</strong></div>
+  <div class="ps-cols" style="margin-top:var(--space-8)">
+    <div><div class="letter-sign-line"></div><div class="small">Employee{% if a.acknowledged_at %} — acknowledged {{ a.acknowledged_at|dt }}{% endif %}</div></div>
+    <div><div class="letter-sign-line"></div><div class="small">Reviewer</div></div></div>
+</article>
+{% endblock %}

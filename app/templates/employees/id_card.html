@@ -1,0 +1,38 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}ID card · {{ employee.full_name }}{% endblock %}
+{% block body %}
+<main class="idcard-page" id="main">
+  <div class="idcard-toolbar no-print">
+    <a class="btn btn-ghost" href="{{ url_for('employees.show', employee_id=employee.id) }}">{{ icon('arrow-left', 'icon-sm') }}Back to profile</a>
+    <button type="button" class="btn btn-primary" data-print>{{ icon('download', 'icon-sm') }}Print or save as PDF</button>
+  </div>
+  <div class="idcards">
+    <article class="idcard" {% if org.brand_color %}style="--card-brand: {{ org.brand_color }}"{% endif %}>
+      <header class="idcard-head">
+        <span class="idcard-logo">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}?v={{ org.logo_file_id }}" alt="">{% else %}{{ org.name[:1]|upper }}{% endif %}</span>
+        <div><div class="idcard-org">{{ org.name }}</div><div class="idcard-sub">Staff Identity Card</div></div>
+      </header>
+      <div class="idcard-body">
+        <div class="idcard-photo">{% if employee.photo_file_id %}<img src="{{ url_for('employees.photo', employee_id=employee.id) }}?v={{ employee.photo_file_id }}" alt="">{% else %}<span>{{ employee.initials }}</span>{% endif %}</div>
+        <div class="idcard-info">
+          <div class="idcard-name">{{ employee.full_name }}</div>
+          <div class="idcard-role">{{ employee.position.title if employee.position else '' }}</div>
+          <dl>
+            <dt>Staff No.</dt><dd class="mono">{{ employee.employee_number }}</dd>
+            <dt>Department</dt><dd>{{ employee.department.name if employee.department else '—' }}</dd>
+            <dt>Issued</dt><dd>{{ issued|date }}</dd>
+          </dl>
+        </div>
+      </div>
+      <footer class="idcard-foot mono">{{ employee.employee_number }}</footer>
+    </article>
+    <article class="idcard idcard-back">
+      <p><strong>This card is the property of {{ org.name }}.</strong> It must be shown on request and returned when employment ends.</p>
+      <p>If found, please return to:<br>{{ org.address or org.name }}{% if org.phone %}<br>{{ org.phone }}{% endif %}</p>
+      {% if employee.emergency_contact_phone %}<p class="small">In an emergency, call {{ employee.emergency_contact_phone }}</p>{% endif %}
+      <div class="idcard-sign">Authorised signature</div>
+    </article>
+  </div>
+</main>
+{% endblock %}

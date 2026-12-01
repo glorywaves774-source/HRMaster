@@ -1,0 +1,85 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, post_button, field with context %}
+{% block title %}Invoice {{ inv.number }}{% endblock %}
+{% block content %}
+{% if platform is defined and platform %}{{ breadcrumbs([('Billing', url_for('billing.platform_index')), (inv.number, None)]) }}
+{% else %}{{ breadcrumbs([('Billing', url_for('billing.index')), (inv.number, None)]) }}{% endif %}
+<div class="page-header no-print"><div><h1>Invoice {{ inv.number }}</h1>
+  <p>{% if inv.status == 'paid' %}Paid on {{ inv.paid_at.strftime('%d %b %Y') }}. Thank you.{% elif inv.status == 'open' %}GH₵ {{ '{:,.2f}'.format(inv.total) }} due {{ inv.due_date.strftime('%d %b %Y') }}.{% else %}Voided{% if inv.void_reason %}: {{ inv.void_reason }}{% endif %}.{% endif %}</p></div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('billing.platform_invoice_pdf', iid=inv.id) if (platform is defined and platform) else url_for('billing.invoice_pdf', iid=inv.id) }}">{{ icon('file-down', 'icon-sm') }}Download PDF</a>
+    <button type="button" class="btn btn-ghost" data-print>{{ icon('printer', 'icon-sm') }}Print</button></div></div>
+
+<div class="grid grid-main-aside">
+<article class="card invoice-doc">
+  <div class="card-body">
+    <header class="invoice-head">
+      <div>
+        <div class="invoice-brand">{{ inv.seller.name }}</div>
+        <div class="small muted">{{ inv.seller.address }}<br>{{ inv.seller.email }}{% if inv.seller.tin %}<br>TIN {{ inv.seller.tin }}{% endif %}</div>
+      </div>
+      <div class="invoice-title">
+        <div class="invoice-kind">{{ 'Tax invoice' if inv.seller.vat_registered else 'Invoice' }}</div>
+        <div class="small"><span class="muted">No.</span> {{ inv.number }}</div>
+        <div class="small"><span class="muted">Date</span> {{ inv.issue_date.strftime('%d %b %Y') }}</div>
+        <div class="small"><span class="muted">Due</span> {{ inv.due_date.strftime('%d %b %Y') }}</div>
+        <div class="invoice-stamp">{% if inv.status == 'paid' %}{{ badge('Paid', 'success') }}{% elif inv.status == 'open' %}{{ badge('Unpaid', 'warning') }}{% else %}{{ badge('Void', 'neutral') }}{% endif %}</div>
+      </div>
+    </header>
+    <div class="invoice-billto">
+      <span class="small muted">Bill to</span>
+      <strong>{{ inv.bill_to.name }}</strong>
+      <span class="small">{{ inv.bill_to.address }}</span>
+      <span class="small">{{ inv.bill_to.email }}{% if inv.bill_to.tin %} · TIN {{ inv.bill_to.tin }}{% endif %}</span>
+    </div>
+    <div class="table-wrap"><table class="table invoice-lines">
+      <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount (GH₵)</th></tr></thead>
+      <tbody>{% for ln in inv.lines %}<tr><td>{{ ln.description }}</td><td class="num">{{ ln.quantity }}</td><td class="num">{{ '{:,.2f}'.format(ln.unit_price|float) }}</td><td class="num">{{ '{:,.2f}'.format(ln.amount|float) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <dl class="invoice-totals">
+      <div><dt>Subtotal (taxable value)</dt><dd>{{ '{:,.2f}'.format(inv.subtotal) }}</dd></div>
+      {% if inv.seller.vat_registered %}
+      {% for key, label, rate in taxes %}<div><dt>{{ label }} {{ (rate * 100)|round(1)|string|replace('.0', '') }}%</dt><dd>{{ '{:,.2f}'.format(inv[key]) }}</dd></div>{% endfor %}
+      {% endif %}
+      <div class="invoice-total"><dt>Total (GH₵)</dt><dd>{{ '{:,.2f}'.format(inv.total) }}</dd></div>
+    </dl>
+    <p class="small muted invoice-foot">{% if inv.seller.vat_registered %}VAT, NHIL and GETFund Levy are charged on the same taxable value under the Value Added Tax Act, 2025 (Act 1151).{% else %}The seller is not VAT-registered; no VAT is charged.{% endif %} Amounts in Ghana cedis.</p>
+  </div>
+</article>
+
+<aside class="stack no-print">
+  {% if inv.status == 'open' and can_manage %}
+  <section class="card card-attention">
+    <div class="card-header"><div><h2>Pay GH₵ {{ '{:,.2f}'.format(inv.total) }}</h2><p class="small muted">Card or mobile money, securely through Paystack. You'll come straight back here.</p></div></div>
+    <div class="card-body">
+      <div class="pay-methods small"><span>{{ icon('credit-card', 'icon-sm') }}Visa, Mastercard, Verve</span><span>{{ icon('smartphone', 'icon-sm') }}MTN MoMo, Telecel Cash, AirtelTigo Money</span></div>
+    </div>
+    <div class="card-footer">{{ post_button(url_for('billing.pay', iid=inv.id), 'Pay now', 'lock', 'btn-primary btn-block') }}</div>
+  </section>
+  {% endif %}
+  <section class="card">
+    <div class="card-header"><div><h2>Payments</h2></div></div>
+    {% if inv.payments %}
+    <ul class="list">{% for p in inv.payments|reverse %}
+      <li class="list-item"><div class="grow"><strong>{{ p.channel_detail or (p.channel or p.method)|replace('_', ' ')|capitalize }}</strong>
+        <div class="small muted">{{ p.created_at.strftime('%d %b %Y %H:%M') }} · {{ p.reference }}{% if p.failure_reason %} · {{ p.failure_reason }}{% endif %}</div></div>
+        {% if p.status == 'success' %}{{ badge('Paid', 'success') }}{% elif p.status == 'pending' %}{{ badge('Pending', 'info') }}{% else %}{{ badge(p.status|capitalize, 'danger') }}{% endif %}</li>
+    {% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No payments yet.</div>{% endif %}
+  </section>
+  {% if mform is defined and inv.status == 'open' %}
+  <form method="post" class="card" novalidate>
+    {{ mform.csrf_token }}
+    <div class="card-header"><div><h2>Record a payment</h2><p class="small muted">Money received outside Paystack.</p></div></div>
+    <div class="card-body form">{{ field(mform.channel) }}{{ field(mform.note, placeholder='e.g. GCB transfer ref 88213') }}</div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">Mark as paid</button></div>
+  </form>
+  <form method="post" action="{{ url_for('billing.platform_void', iid=inv.id) }}" class="card">
+    {{ form.csrf_token }}
+    <div class="card-body form"><div class="field"><label for="void-reason">Void reason</label><input id="void-reason" name="reason" maxlength="300" placeholder="e.g. Issued in error"></div></div>
+    <div class="card-footer"><button class="btn btn-ghost" type="submit">Void invoice</button></div>
+  </form>
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

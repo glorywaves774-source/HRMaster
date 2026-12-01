@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}New API key{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index')), ('New API key', None)]) }}
+<div class="page-header"><div><h1>New API key</h1><p>Give each connected system its own key, with only the permissions it needs. You can revoke a key at any time.</p></div></div>
+<form method="post" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.name, hint='Who or what uses it, e.g. “QuickBooks sync” or “Intranet staff directory”.', placeholder='QuickBooks sync') }}
+    <fieldset class="field {% if form.scopes.errors %}has-error{% endif %}">
+      <legend class="required">Permissions</legend>
+      <div class="scope-grid">{% for value, label in form.scopes.choices %}
+        <label class="scope-option"><input type="checkbox" name="scopes" value="{{ value }}" {% if value in (form.scopes.data or []) %}checked{% endif %}>
+          <span><strong>{{ label }}</strong> <span class="mono small muted">{{ value }}</span><span class="small muted d-block">{{ scopes[value][1] }}</span></span></label>{% endfor %}</div>
+      {% for e in form.scopes.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </fieldset>
+    <div class="form-grid">
+      {{ field(form.expires, hint='Keys that expire limit the damage if one leaks.') }}
+      {{ field(form.ip_allowlist, hint='Comma-separated, e.g. 41.66.12.10, 154.160.0.0/16. Leave empty to allow any address.', rows=2) }}
+    </div>
+    <div class="alert alert-warning mb-0">{{ icon('shield') }}<p>A key can read the data its permissions allow for your whole organization. Store it like a password — in your system's secret settings, never in a web page or a shared spreadsheet.</p></div>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('integrations.index') }}">Cancel</a><button class="btn btn-primary" type="submit">{{ icon('key-round', 'icon-sm') }}Create key</button></div>
+</form>
+{% endblock %}

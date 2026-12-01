@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Recruitment{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Recruitment</h1><p>Vacancies, applicants and offers. {{ active_total }} candidate{{ 's' if active_total != 1 }} in progress.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ careers_url }}" target="_blank" rel="noopener">{{ icon('external-link', 'icon-sm') }}Careers page</a>
+    <a class="btn btn-primary" href="{{ url_for('recruitment.new_vacancy') }}">{{ icon('plus') }}New vacancy</a>
+  </div>
+</div>
+<nav class="tabs" aria-label="Vacancy status">
+  {% for k, label in [('active', 'Active')] + statuses[3:] %}<a href="{{ url_for('recruitment.index', status=k) }}" {% if status == k %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<div class="grid grid-main-aside">
+  <section class="card">
+    {% if vacancies %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Vacancy</th><th>Status</th><th class="num">New</th><th class="num">In progress</th><th class="num">Hired</th><th>Closes</th></tr></thead>
+      <tbody>{% for v in vacancies %}{% set c = counts.get(v.id, {}) %}<tr>
+        <td class="cell-primary"><a href="{{ url_for('recruitment.vacancy', vacancy_id=v.id) }}"><strong>{{ v.title }}</strong></a>
+          <div class="small muted"><span class="mono">{{ v.reference }}</span>{% if v.department %} · {{ v.department.name }}{% endif %}{% if v.openings > 1 %} · {{ v.openings }} openings{% endif %}{% if not v.is_public %} · internal only{% endif %}</div></td>
+        <td data-label="Status">{{ badge(v.status_label, vac_tones[v.status]) }}</td>
+        <td data-label="New" class="num">{{ c.get('applied', 0) }}</td>
+        <td data-label="In progress" class="num">{{ c.get('screening', 0) + c.get('interview', 0) + c.get('offer', 0) }}</td>
+        <td data-label="Hired" class="num">{{ c.get('hired', 0) }}/{{ v.openings }}</td>
+        <td data-label="Closes" class="nowrap">{{ v.closing_date.strftime('%d %b %Y') if v.closing_date else '—' }}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty_state('briefcase', 'No vacancies here', 'Create a vacancy, publish it to your careers page and manage applicants through each stage.', url_for('recruitment.new_vacancy'), 'New vacancy') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('calendar-check', 'icon-sm') }} Upcoming interviews</h3><a class="small" href="{{ url_for('recruitment.my_interviews') }}">Mine</a></div>
+      {% if upcoming %}<ul class="list">{% for i in upcoming %}<li class="list-item"><div style="min-width:0"><a href="{{ url_for('recruitment.interview', interview_id=i.id) }}"><strong>{{ i.application.candidate.full_name }}</strong></a><div class="meta">{{ i.scheduled_at|dt }} · {{ i.application.vacancy.title }}</div></div></li>{% endfor %}</ul>
+      {% else %}<div class="card-body small muted">No interviews scheduled.</div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('globe', 'icon-sm') }} Your careers page</h3></div>
+      <div class="card-body"><p class="small muted">Share this link on your website, LinkedIn or in job adverts. Only open, public vacancies are listed.</p>
+        <div class="flex gap-2"><input id="careers-url" class="mono small w-full" readonly value="{{ careers_url }}" aria-label="Careers page link">
+        <button type="button" class="btn btn-secondary btn-sm" data-copy="#careers-url">{{ icon('copy', 'icon-sm') }}Copy</button></div></div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit template' if template and template.id else 'New template' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Templates', url_for('performance.templates')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+{% if in_use %}<div class="alert alert-warning">{{ icon('lock') }}<p>This template is used by a launched cycle and can't be changed. Create a new template instead.</p></div>{% endif %}
+<form method="post" class="card" style="max-width:860px" novalidate>
+  {{ form.csrf_token }}
+  <fieldset class="card-body form" {% if in_use %}disabled{% endif %} style="border:0">
+    <div class="form-grid">{{ field(form.name) }}{{ field(form.description) }}{{ field(form.objectives_weight, inputmode="numeric", hint="Competencies get the rest. 100 = objectives only.") }}<div></div>{{ field(form.min_objectives, inputmode="numeric") }}{{ field(form.max_objectives, inputmode="numeric") }}</div>
+    {{ field(form.competencies, rows=9, hint="One per line. Example: Customer focus | Puts patients and clients first.") }}
+    <label class="checkbox">{{ form.self_assessment() }} {{ form.self_assessment.label.text }}</label>
+    <label class="checkbox">{{ form.second_review() }} {{ form.second_review.label.text }}</label>
+  </fieldset>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('performance.templates') }}">Cancel</a>{% if not in_use %}<button class="btn btn-primary" type="submit">Save template</button>{% endif %}</div>
+</form>
+{% endblock %}

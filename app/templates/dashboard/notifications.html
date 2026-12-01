@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state with context %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Notifications</h1><p>Updates about your account and workspace.</p></div>
+  {% if unread_notifications %}
+  <form method="post" class="page-actions">{{ post_form.csrf_token }}<button class="btn btn-secondary" type="submit">{{ icon('check') }}Mark all as read</button></form>
+  {% endif %}
+</div>
+<section class="card">
+  {% if items %}
+  <ul class="list">
+    {% for n in items %}
+    <li class="list-item">
+      <span class="list-icon" {% if not n.read_at %}style="color:var(--link);background:var(--bg-active)"{% endif %}>{{ icon(n.icon or 'bell', 'icon-sm') }}</span>
+      <div style="flex:1">
+        <div style="font-weight:{{ 600 if not n.read_at else 500 }}">{{ n.title }}</div>
+        {% if n.body %}<div class="muted">{{ n.body }}</div>{% endif %}
+        <div class="meta">{{ n.created_at|dt }}</div>
+      </div>
+      {% if n.link %}<a class="btn btn-ghost btn-sm" href="{{ n.link }}">Open</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    {{ empty_state('inbox', "You're all caught up", 'Notifications about approvals, role changes and announcements will appear here.') }}
+  {% endif %}
+</section>
+{% endblock %}

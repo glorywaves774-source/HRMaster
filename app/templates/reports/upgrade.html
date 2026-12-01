@@ -1,0 +1,13 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Reports & analytics{% endblock %}
+{% block content %}
+<section class="card" style="max-width:680px;margin:var(--space-8) auto">
+  <div class="card-body" style="text-align:center;padding:var(--space-8)">
+    <div class="stat-icon teal" style="margin:0 auto var(--space-4);width:56px;height:56px">{{ icon('chart-column') }}</div>
+    <h1 style="font-size:var(--text-2xl)">Reports & analytics are part of the Business plan</h1>
+    <p class="muted">Headcount and turnover trends, leave liability, attendance, payroll cost, recruitment and performance dashboards — with Excel, CSV and PDF exports and scheduled reports. Included in Business (GH₵750/month) and Enterprise. Your organization is on the <strong>{{ current_user.organization.plan_info.name }}</strong> plan.</p>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">{{ icon('arrow-left', 'icon-sm') }}Back to dashboard</a>
+  </div>
+</section>
+{% endblock %}

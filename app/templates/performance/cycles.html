@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Appraisal cycles{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Appraisal cycles</h1><p>Run annual, mid-year or probation appraisals for everyone or one department.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('performance.templates') }}">{{ icon('layers', 'icon-sm') }}Templates</a>
+    {% if has_templates %}<a class="btn btn-primary" href="{{ url_for('performance.new_cycle') }}">{{ icon('plus') }}New cycle</a>{% endif %}</div></div>
+{% if not has_templates %}<div class="alert alert-info">{{ icon('info') }}<p>Start by <a href="{{ url_for('performance.templates') }}">adding a template</a> — the standard one has objectives and eight core competencies.</p></div>{% endif %}
+<section class="card">
+  {% if cycles %}<div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Cycle</th><th>Status</th><th>Progress</th><th>Template</th></tr></thead>
+    <tbody>{% for c in cycles %}{% set s = stats.get(c.id) %}<tr>
+      <td class="cell-primary"><a href="{{ url_for('performance.cycle', cid=c.id) }}"><strong>{{ c.name }}</strong></a><div class="small muted">{{ c.period_start.strftime('%d %b %Y') }} – {{ c.period_end.strftime('%d %b %Y') }}{% if c.department %} · {{ c.department.name }}{% endif %}</div></td>
+      <td data-label="Status">{{ badge(c.status_label, {'draft': 'neutral', 'active': 'info', 'closed': 'success'}[c.status]) }}</td>
+      <td data-label="Progress">{% if s %}<div class="progress-row"><span class="crit-bar"><span style="--w:{{ s.percent }}%"></span></span><span class="small">{{ s.completed }}/{{ s.total }}</span></div>{% else %}—{% endif %}</td>
+      <td data-label="Template" class="small">{{ c.template.name }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('target', 'No cycles yet', 'Create a cycle, check who is included and launch it. Everyone is notified.') }}{% endif %}
+</section>
+{% endblock %}

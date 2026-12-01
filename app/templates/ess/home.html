@@ -1,0 +1,98 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}My home{% endblock %}
+{% block content %}
+{% set first = (employee.first_name if employee else current_user.full_name.split(' ')[0]) %}
+<div class="ess-hero">
+  <div>
+    {% if now %}<p class="ess-kicker">{{ now.strftime('%A %d %B') }}</p>{% endif %}
+    <h1>Hello, {{ first }}</h1>
+    <p class="muted">{% if employee %}{{ employee.position.title if employee.position else 'Employee' }}{% if employee.department %} · {{ employee.department.name }}{% endif %} · {{ employee.employee_number }}{% else %}Welcome to {{ current_user.organization.name }}{% endif %}</p>
+  </div>
+  {% if unread %}<a class="btn btn-secondary" href="{{ url_for('announcements.index') }}">{{ icon('megaphone', 'icon-sm') }}{{ unread }} new announcement{{ 's' if unread != 1 }}</a>{% endif %}
+</div>
+
+{% if not employee %}
+<section class="card">{{ empty_state('user-x', 'Your login is not linked to an employee record', 'Ask HR to link your account from your employee profile. Your leave, payslips and requests will then appear here.') }}</section>
+{% else %}
+<div class="ess-cards">
+  {% if current_user.has_permission('attendance.self') %}
+  <section class="card ess-card">
+    <div class="ess-card-head"><span class="stat-icon">{{ icon('clock') }}</span><h2>Today</h2></div>
+    {% if open_record %}
+      <p class="ess-big">{{ 'On break' if open_record.open_break else 'Clocked in' }}</p>
+      <p class="muted small">since {{ (open_record.open_break.start_at if open_record.open_break else open_record.clock_in_at)|localtime }}</p>
+    {% elif today_record and today_record.clock_out_at %}
+      <p class="ess-big">Done</p><p class="muted small">{{ today_record.clock_in_at|localtime }} – {{ today_record.clock_out_at|localtime }}</p>
+    {% else %}
+      <p class="ess-big">Not clocked in</p><p class="muted small">&nbsp;</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('attendance.clock') }}" class="ess-card-actions" data-offline-clock>
+      {{ post_form.csrf_token }}<input type="hidden" name="back" value="home">
+      {% if not open_record and not (today_record and today_record.clock_out_at) %}
+        <button class="btn btn-primary" name="action" value="in" type="submit">{{ icon('log-in', 'icon-sm') }}Clock in</button>
+      {% elif open_record and not open_record.open_break %}
+        <button class="btn btn-primary" name="action" value="out" type="submit">{{ icon('log-out', 'icon-sm') }}Clock out</button>
+      {% elif open_record %}
+        <button class="btn btn-accent" name="action" value="break_end" type="submit">{{ icon('play', 'icon-sm') }}End break</button>
+      {% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('attendance.me') }}">Attendance</a>
+    </form>
+  </section>
+  {% endif %}
+  {% if balances is defined %}
+  <section class="card ess-card">
+    <div class="ess-card-head"><span class="stat-icon teal">{{ icon('calendar-days') }}</span><h2>Leave</h2></div>
+    {% for b in balances %}
+      <div class="ess-row"><span>{{ b.leave_type.name }}</span><strong>{{ b.available|round(1)|string|replace('.0', '') }} <span class="muted small">days left</span></strong></div>
+    {% else %}<p class="muted small">No leave balances yet.</p>{% endfor %}
+    <div class="ess-card-actions"><a class="btn btn-primary" href="{{ url_for('leave.me') }}#apply">{{ icon('plus', 'icon-sm') }}Apply for leave</a></div>
+  </section>
+  {% endif %}
+  {% if payslip is defined %}
+  <section class="card ess-card">
+    <div class="ess-card-head"><span class="stat-icon">{{ icon('wallet') }}</span><h2>Pay</h2></div>
+    {% if payslip %}
+      <p class="ess-big">{{ current_user.organization.currency }} {{ money(payslip.d('net_pay')) }}</p>
+      <p class="muted small">Net pay · {{ payslip.run.label }}</p>
+      <div class="ess-card-actions"><a class="btn btn-secondary" href="{{ url_for('payroll.payslip', line_id=payslip.id) }}">{{ icon('file-text', 'icon-sm') }}Latest payslip</a><a class="btn btn-ghost" href="{{ url_for('payroll.me') }}">All</a></div>
+    {% else %}<p class="muted small">Your payslips will appear here after your first approved payroll.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<section class="card">
+  <div class="card-header"><h2>What do you need?</h2></div>
+  <div class="ess-actions">
+    {% if current_user.has_permission('requests.self') %}
+    <a href="{{ url_for('ess.requests', kind='employment_letter') }}">{{ icon('file-text') }}<span>Employment letter</span></a>
+    <a href="{{ url_for('ess.requests', kind='salary_letter') }}">{{ icon('banknote') }}<span>Salary letter</span></a>
+    {% endif %}
+    {% if current_user.has_permission('profile.self') %}<a href="{{ url_for('ess.profile') }}">{{ icon('user-pen') }}<span>Update my details</span></a>{% endif %}
+    {% if current_user.has_permission('documents.self') %}<a href="{{ url_for('ess.documents') }}">{{ icon('file-up') }}<span>Upload a document</span></a>{% endif %}
+    {% if current_user.has_permission('requests.self') %}<a href="{{ url_for('ess.requests', kind='general') }}">{{ icon('message-circle') }}<span>Ask HR</span></a>{% endif %}
+    {% if current_user.has_permission('leave.apply') %}<a href="{{ url_for('leave.me') }}">{{ icon('calendar-days') }}<span>My leave</span></a>{% endif %}
+  </div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Announcements</h2><a class="small" href="{{ url_for('announcements.index') }}">All</a></div>
+    {% if announcements %}<ul class="list">{% for a in announcements %}
+      <li class="list-item"><span class="list-icon">{{ icon('pin' if a.pinned else 'megaphone', 'icon-sm') }}</span>
+        <div style="flex:1;min-width:0"><a href="{{ url_for('announcements.show', ann_id=a.id) }}"><strong>{{ a.title }}</strong></a>
+          <div class="meta">{{ category_labels[a.category] }} · {{ a.published_at|dt }}{% if a.requires_ack %} · acknowledgement needed{% endif %}</div></div></li>
+    {% endfor %}</ul>
+    {% else %}{{ empty_state('megaphone', 'No announcements', 'News from HR will appear here.') }}{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-header"><h2>My requests</h2>{% if current_user.has_permission('requests.self') %}<a class="small" href="{{ url_for('ess.requests') }}">All</a>{% endif %}</div>
+    {% if open_requests or pending_changes %}<ul class="list">
+      {% for r in pending_changes %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('ess.profile') }}">{{ r.section_label }} update</a>{{ badge('Waiting for HR', 'warning', False) }}</li>{% endfor %}
+      {% for r in open_requests %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('ess.request_detail', req_id=r.id) }}">{{ r.title }}</a>{{ badge('Waiting for HR', 'warning', False) }}</li>{% endfor %}
+    </ul>
+    {% else %}{{ empty_state('inbox', 'Nothing waiting', 'Requests you send to HR are tracked here.') }}{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

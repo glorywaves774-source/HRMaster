@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Policies and handbook{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Policies and handbook</h1><p>Company documents that apply to you.</p></div></div>
+{% if todo %}<div class="alert alert-warning">{{ icon('book-open') }}<div>{{ todo }} document{{ 's' if todo != 1 }} to read and acknowledge.</div></div>{% endif %}
+<section class="card">
+  {% if docs %}<ul class="list">{% for d in docs %}
+    <li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span>
+      <div style="flex:1;min-width:200px"><a href="{{ url_for('documents.my_document', did=d.id) }}"><strong>{{ d.title }}</strong></a><div class="meta">{{ d.category.name }} · version {{ d.current_version.number }} · {{ d.current_version.created_at|localtime('%d %b %Y') }}</div></div>
+      {% if d.requires_acknowledgement %}{% if acks[d.id] %}{{ badge('Acknowledged', 'success', False) }}{% else %}{{ badge('Please acknowledge', 'warning') }}{% endif %}{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('book-open', 'Nothing published yet', 'Policies HR publishes for you will appear here.') }}{% endif %}
+</section>
+{% endblock %}

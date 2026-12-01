@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, empty_state with context %}
+{% block title %}Integrations{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Integrations</h1><p>Connect HRMaster+ to your other systems: the REST API, webhooks that tell them when something changes, and payroll journals for your accounting software.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('integrations.developers') }}" target="_blank" rel="noopener">{{ icon('book-open-text', 'icon-sm') }}API reference</a></div></div>
+
+{% if manage and not api_allowed %}
+<div class="alert alert-info">{{ icon('info') }}<p>The API and webhooks are part of the <strong>Business</strong> and <strong>Enterprise</strong> plans. You are on {{ org.plan_info.name }}.{% if current_user.has_permission('billing.manage') %} <a href="{{ url_for('billing.index') }}">Change plan</a>{% endif %}</p></div>
+{% endif %}
+
+{% if manage %}
+<section class="card">
+  <div class="card-header card-header-wrap"><div><h2>{{ icon('key-round', 'icon-sm') }} API keys</h2><p class="small muted">Each key works only for {{ org.name }}, only with the permissions you give it, and acts on your behalf in the audit log.</p></div>
+    {% if api_allowed %}<a class="btn btn-primary btn-sm" href="{{ url_for('integrations.new_key') }}">{{ icon('plus', 'icon-sm') }}New API key</a>{% endif %}</div>
+  {% if keys %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Name</th><th>Permissions</th><th>Last used</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for k in keys %}
+      <tr>
+        <td data-label="Name"><strong>{{ k.name }}</strong><div class="small muted mono">{{ k.prefix }}…</div></td>
+        <td data-label="Permissions"><div class="chip-row">{% for sc in k.scopes %}<span class="badge badge-neutral no-dot" title="{{ scopes[sc][1] if sc in scopes else sc }}">{{ sc }}</span>{% endfor %}</div></td>
+        <td data-label="Last used" class="nowrap">{% if k.last_used_at %}{{ k.last_used_at|dt('%d %b %Y, %H:%M') }}<div class="small muted">{{ k.request_count }} request{{ '' if k.request_count == 1 else 's' }}{% if k.last_used_ip %} · {{ k.last_used_ip }}{% endif %}</div>{% else %}<span class="muted">Never</span>{% endif %}</td>
+        <td data-label="Expires" class="nowrap">{{ k.expires_at|dt('%d %b %Y') if k.expires_at else 'Never' }}</td>
+        <td data-label="Status">{% if k.state == 'active' %}{{ badge('Active', 'success') }}{% elif k.state == 'expired' %}{{ badge('Expired', 'warning') }}{% else %}{{ badge('Revoked', 'neutral') }}{% endif %}</td>
+        <td>{% if k.state != 'revoked' %}{{ post_button(url_for('integrations.revoke_key', kid=k.id), 'Revoke', 'ban', 'btn-ghost btn-sm', confirm='Systems using this key will stop working immediately. This cannot be undone.', confirm_title='Revoke “' ~ k.name ~ '”?', confirm_ok='Revoke key') }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state('key-round', 'No API keys yet', 'Create a key for each system that connects — for example your accounting package, a time-clock vendor or a company intranet.', url_for('integrations.new_key') if api_allowed else None, 'New API key' if api_allowed else None) }}{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header card-header-wrap"><div><h2>{{ icon('webhook', 'icon-sm') }} Webhooks</h2><p class="small muted">HRMaster+ sends a signed JSON message to your URL when employees, leave or payroll change.</p></div>
+    {% if api_allowed %}<a class="btn btn-primary btn-sm" href="{{ url_for('integrations.new_webhook') }}">{{ icon('plus', 'icon-sm') }}Add endpoint</a>{% endif %}</div>
+  {% if endpoints %}
+  <ul class="list">{% for ep in endpoints %}{% set st = stats.get(ep.id, {}) %}
+    <li class="list-item webhook-row">
+      <div class="grow min-w-0"><a class="mono truncate-line" href="{{ url_for('integrations.webhook', wid=ep.id) }}">{{ ep.url }}</a>
+        <div class="small muted">{{ ep.description ~ ' · ' if ep.description }}{{ ep.events|length }} event{{ '' if ep.events|length == 1 else 's' }} · {{ st.get('delivered', 0) }} delivered{% if st.get('failed') %} · {{ st.get('failed') }} failed{% endif %}{% if st.get('queued') %} · {{ st.get('queued') }} waiting{% endif %}</div></div>
+      {% if not ep.active %}{{ badge('Off', 'warning' if ep.disabled_reason else 'neutral') }}{% elif ep.consecutive_failures %}{{ badge('Failing', 'danger') }}{% else %}{{ badge('Active', 'success') }}{% endif %}
+    </li>{% endfor %}</ul>
+  {% else %}{{ empty_state('webhook', 'No webhook endpoints', 'Add a URL to be told about new hires, exits, approved leave and approved payroll as they happen.', url_for('integrations.new_webhook') if api_allowed else None, 'Add endpoint' if api_allowed else None) }}{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-header card-header-wrap"><div><h2>{{ icon('calculator', 'icon-sm') }} Accounting</h2><p class="small muted">A balanced payroll journal for every approved run, ready to import.</p></div>
+    {% if accounting_allowed %}<a class="btn btn-secondary btn-sm" href="{{ url_for('integrations.accounting_settings') }}">{{ icon('settings', 'icon-sm') }}Accounts & format</a>{% endif %}</div>
+  <div class="card-body">
+    {% if accounting_allowed %}
+    <dl class="kv"><dt>Format</dt><dd>{{ formats[settings.journal_format] }}</dd>
+      <dt>Expenses by department</dt><dd>{{ 'Yes — ' ~ settings.tracking_name if settings.split_by_department else 'No — one line per account' }}</dd>
+      <dt>Invoices from HRMaster+</dt><dd>{% if current_user.has_any_permission('billing.view', 'billing.manage') %}<a href="{{ url_for('billing.invoices_csv') }}">Export as CSV</a> to record them as supplier bills{% else %}Ask a billing administrator{% endif %}</dd></dl>
+    {% else %}
+    <p class="muted mb-0">Payroll journals come with payroll (Professional plan and above){% if not current_user.has_any_permission('integrations.manage', 'payroll.process') %}, and are set up by payroll staff{% endif %}.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

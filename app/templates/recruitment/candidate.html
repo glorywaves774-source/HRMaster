@@ -1,0 +1,14 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% block title %}{{ c.full_name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Candidates', url_for('recruitment.candidates')), (c.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3"><span class="avatar avatar-lg">{{ c.initials }}</span><div><h1>{{ c.full_name }}</h1><p>{{ c.email }}{% if c.phone %} · {{ c.phone }}{% endif %}{% if c.location %} · {{ c.location }}{% endif %}</p></div></div>
+  <div class="page-actions">{% if c.employee_id %}<a class="btn btn-primary" href="{{ url_for('employees.show', employee_id=c.employee_id) }}">{{ icon('user', 'icon-sm') }}Employee record</a>{% else %}
+    {{ post_button(url_for('recruitment.anonymize', candidate_id=c.id), 'Delete personal data', 'trash-2', 'btn-ghost', confirm='Name, contact details, CVs, cover letters, notes and interview comments are permanently removed. Statistics are kept. This cannot be undone.', confirm_title='Delete this candidate’s personal data?', confirm_ok='Delete data') }}{% endif %}</div>
+</div>
+<section class="card"><div class="card-header"><h2>Applications</h2></div>
+  <ul class="list">{% for a in apps %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('recruitment.application', app_id=a.id) }}"><strong>{{ a.vacancy.title }}</strong></a><span class="meta"> · {{ a.created_at|dt }} · {{ source_labels[a.source] }}</span></span>{{ badge(a.stage_label, stage_tones[a.stage], False) }}</li>{% endfor %}</ul></section>
+<p class="small muted">{% if c.consent_at %}Consent to process this data was given on {{ c.consent_at|dt }}.{% else %}Added by HR.{% endif %} Under the Data Protection Act, 2012 (Act 843) candidates may ask for their data to be deleted.</p>
+{% endblock %}

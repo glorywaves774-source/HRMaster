@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Candidates{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Candidates</h1><p>Everyone who has applied, across all vacancies — your talent pool.</p></div>
+  <form method="get" role="search" class="page-actions"><input type="search" name="q" value="{{ q }}" placeholder="Name, email or location" aria-label="Search candidates"></form></div>
+<section class="card">
+  {% if candidates %}<div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Candidate</th><th>Applications</th><th>Location</th><th>Last activity</th></tr></thead>
+    <tbody>{% for c in candidates %}{% set apps = c.applications.all() %}<tr>
+      <td class="cell-primary"><div class="flex items-center gap-3"><span class="avatar avatar-sm">{{ c.initials }}</span><div><a href="{{ url_for('recruitment.candidate', candidate_id=c.id) }}"><strong>{{ c.full_name }}</strong></a><div class="small muted">{{ c.email }}</div></div></div></td>
+      <td data-label="Applications" class="small">{% for a in apps[:3] %}{{ a.vacancy.title }} {{ badge(a.stage_label, stage_tones[a.stage], False) }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if apps|length > 3 %}<br>+{{ apps|length - 3 }} more{% endif %}</td>
+      <td data-label="Location">{{ c.location or '—' }}</td>
+      <td data-label="Last activity" class="nowrap">{{ c.updated_at|dt }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('users', 'No candidates found', 'Candidates appear here when they apply.') }}{% endif %}
+</section>
+{% endblock %}

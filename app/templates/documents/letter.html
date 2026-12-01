@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, brand_mark, field, post_button, breadcrumbs with context %}
+{% from "documents/_macros.html" import sig_badge, sig_block with context %}
+{% set months = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+{% macro long(iso) -%}{% if iso %}{{ iso[8:10]|int }} {{ months[iso[5:7]|int - 1] }} {{ iso[:4] }}{% endif %}{%- endmacro %}
+{% block title %}{{ d.reference }} · {{ d.to.name }}{% endblock %}
+{% block content %}
+<div class="no-print">
+{% if own %}{{ breadcrumbs([('My letters', url_for('documents.my_letters')), (d.reference, None)]) }}
+{% else %}{{ breadcrumbs([('Documents', url_for('documents.index')), ('Letters', url_for('documents.letters')), (d.reference, None)]) }}{% endif %}
+<div class="page-header">
+  <div><h1>{{ d.subject }}</h1><p><span class="mono">{{ d.reference }}</span> · {{ d.to.name }} · issued {{ long(d.date) }}</p>
+    <div class="flex gap-1" style="flex-wrap:wrap;margin-top:var(--space-2)">{% if l.voided_at %}{{ badge('Void', 'danger') }}{% endif %}{% if sig %}{{ badge('Signed', 'success') }}{% endif %}{% if not intact %}{{ badge('Fingerprint mismatch', 'danger') }}{% endif %}</div></div>
+  <div class="page-actions">
+    {% if own and pending %}<a class="btn btn-primary" href="{{ url_for('documents.my_sign', sid=pending.id) }}">{{ icon('pen-line', 'icon-sm') }}Review and sign</a>{% endif %}
+    <button class="btn btn-secondary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button></div>
+</div>
+{% if l.voided_at %}<div class="alert alert-danger">{{ icon('ban') }}<div>This letter was voided on {{ l.voided_at|localtime('%d %b %Y') }}{% if l.void_reason and not own %}: {{ l.void_reason }}{% endif %}. It is no longer valid.</div></div>{% endif %}
+</div>
+<div class="{% if not own %}grid grid-main-aside{% endif %}">
+<article class="card letter{% if l.voided_at %} is-void{% endif %}">
+  <header class="letter-head"><div class="ps-org">{% if current_user.organization.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(current_user.organization) }}{% endif %}
+    <div><strong>{{ d.org.name }}</strong><div class="small muted">{{ d.org.address or '' }}</div><div class="small muted">{{ d.org.phone or '' }}{% if d.org.phone and d.org.email %} · {% endif %}{{ d.org.email or '' }}</div></div></div></header>
+  <div class="letter-meta"><span>Our ref: <span class="mono">{{ d.reference }}</span></span><span>{{ long(d.date) }}</span></div>
+  {% if l.kind != 'introduction' %}<p class="letter-to">{{ ((d.to.title ~ ' ') if d.to.title else '') ~ d.to.name }}{% if d.to.position %}<br>{{ d.to.position }}{% endif %}{% if d.to.department %}, {{ d.to.department }}{% endif %}{% if d.to.address %}<br>{{ d.to.address }}{% endif %}{% if d.to.digital_address %}<br>{{ d.to.digital_address }}{% endif %}</p>{% endif %}
+  <p class="letter-subject">{{ d.subject|upper }}</p>
+  {{ d.body|paragraphs }}
+  <p>Yours faithfully,</p>
+  <div class="letter-sign"><div class="letter-sign-line"></div><strong>{{ d.signatory.name }}</strong><div>{{ d.signatory.title }}</div><div>For: {{ d.org.name }}</div></div>
+  {% if sig or reqs %}<div class="letter-accept"><p class="letter-subject">ACCEPTANCE</p>
+    <p>I, {{ d.to.name }}, have read and understood this letter{% if l.kind in ('appointment', 'contract_renewal') %} and accept the appointment on the terms set out above{% endif %}.</p>
+    {% if sig %}{{ sig_block(sig) }}{% else %}<div class="letter-sign"><div class="letter-sign-line"></div><span class="small muted">Signature and date</span></div>{% endif %}</div>{% endif %}
+  <footer class="letter-foot small muted">Reference {{ d.reference }} · document fingerprint (SHA-256) <span class="mono">{{ l.sha256[:16] }}…</span>{% if sig %} · signed electronically; certificate {{ d.reference }}-S{{ sig.id }}{% endif %}</footer>
+</article>
+{% if not own %}<aside class="no-print">
+  <section class="card"><div class="card-header"><h3>Signature</h3></div>
+    {% if reqs %}<ul class="list">{% for r in reqs %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><a href="{{ url_for('documents.signature', sid=r.id) }}">{{ r.requested_at|localtime('%d %b %Y') }}</a>{{ sig_badge(r) }}</li>{% endfor %}</ul>{% endif %}
+    {% if not l.voided_at and not sig and not (reqs|selectattr('effective_status', 'equalto', 'pending')|list) %}
+    <form method="post" action="{{ url_for('documents.letter_request_signature', lid=l.id) }}" class="card-body form" novalidate>{{ form.csrf_token }}
+      {% if not l.employee.user %}<p class="small muted" style="margin:0">{{ icon('info', 'icon-sm') }} {{ l.employee.first_name }} has no HRMaster+ login, so can't sign online. Print the letter for a handwritten signature, or invite them first.</p>{% endif %}
+      <div class="field"><label for="provider">Signing method</label><select id="provider" name="provider">{% for p in providers %}<option value="{{ p.key }}" {% if not p.available() %}disabled{% endif %}>{{ p.label }}{% if not p.available() %} — not connected{% endif %}</option>{% endfor %}</select></div>
+      {{ field(form.message, rows=2, placeholder="Optional note to the employee") }}{{ field(form.days, inputmode="numeric") }}
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('pen-line', 'icon-sm') }}Ask {{ l.employee.first_name }} to sign</button></form>
+    {% endif %}
+  </section>
+  <section class="card"><div class="card-body small">
+    <p style="margin-top:0"><strong>Template:</strong> {{ d.template }}</p>
+    <p><strong>Issued by:</strong> {{ l.issued_by.full_name if l.issued_by else '—' }}, {{ l.issued_at|localtime('%d %b %Y %H:%M') }}</p>
+    <p><strong>Shared with the employee:</strong> {{ 'Yes' if l.shared_with_employee else 'No' }}</p>
+    <p class="mono" style="word-break:break-all">SHA-256 {{ l.sha256 }}</p>
+    <p>{% if intact %}{{ icon('shield-check', 'icon-sm') }} Content matches its fingerprint.{% else %}{{ icon('triangle-alert', 'icon-sm') }} Content no longer matches its fingerprint.{% endif %}</p>
+  </div>
+  {% if not l.voided_at %}<form method="post" action="{{ url_for('documents.void_letter', lid=l.id) }}" class="card-body approval-decline" style="border-top:1px solid var(--border)" data-confirm="A voided letter stays on file, marked void. Any open signature request is cancelled." data-confirm-title="Void {{ d.reference }}?">{{ post_form.csrf_token }}
+    <input type="text" name="reason" required maxlength="500" placeholder="Reason for voiding" aria-label="Reason for voiding" class="input-sm"><button class="btn btn-ghost btn-sm" type="submit">Void</button></form>{% endif %}
+  </section>
+</aside>{% endif %}
+</div>
+{% endblock %}

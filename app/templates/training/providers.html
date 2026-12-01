@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% block title %}Training providers{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Programmes', url_for('training.programmes')), ('Providers', None)]) }}
+<div class="page-header"><div><h1>Training providers</h1><p>Firms, institutes and professional bodies you train with.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('training.new_provider') }}">{{ icon('plus') }}Add provider</a></div></div>
+<section class="card">
+  {% if items %}<ul class="list">{% for p in items %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><a href="{{ url_for('training.edit_provider', pid=p.id) }}"><strong>{{ p.name }}</strong></a> {{ badge(p.kind_label, 'neutral', False) }}
+      <div class="meta">{% if p.contact_name %}{{ p.contact_name }} · {% endif %}{{ p.email or '' }}{% if p.phone %} · {{ p.phone }}{% endif %}</div>
+      {% if p.accreditation %}<div class="small muted">{{ icon('badge-check', 'icon-sm') }} {{ p.accreditation }}</div>{% endif %}</div>
+      {% if p.website %}<a class="btn btn-ghost btn-sm" href="{{ p.website }}" target="_blank" rel="noopener noreferrer">{{ icon('external-link', 'icon-sm') }}Website</a>{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('building', 'No providers yet', 'Add the training firms and institutes you work with, e.g. GIMPA or the Ghana National Fire Service.', url_for('training.new_provider'), 'Add provider') }}{% endif %}
+</section>
+{% endblock %}

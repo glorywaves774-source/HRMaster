@@ -1,0 +1,10 @@
+{% from "components/macros.html" import badge with context %}
+{% macro emp_status(e) -%}
+{% set tones = {"active": "success", "probation": "info", "suspended": "warning", "resigned": "neutral",
+                "terminated": "danger", "retired": "neutral", "deceased": "neutral"} %}
+{{ badge(e.label('employment_status'), tones.get(e.employment_status, 'neutral')) }}
+{%- endmacro %}
+{% macro emp_avatar(e, size="") -%}
+{% if e.photo_file_id %}<img class="avatar {{ size }}" src="{{ url_for('employees.photo', employee_id=e.id) }}?v={{ e.photo_file_id }}" alt="" style="object-fit:cover">
+{% else %}<span class="avatar {{ size }}" aria-hidden="true">{{ e.initials }}</span>{% endif %}
+{%- endmacro %}

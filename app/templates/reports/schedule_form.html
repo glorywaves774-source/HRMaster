@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}{{ 'Edit schedule' if sched else 'New schedule' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Reports', url_for('reports.index')), ('Scheduled reports', url_for('reports.schedules')), ('Edit' if sched else 'New', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit “' ~ sched.name ~ '”' if sched else 'Schedule a report' }}</h1><p>It runs early in the morning on each due date and covers the period you choose, counted back from that date.</p></div></div>
+<form method="post" class="card form-card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body">
+    <div class="form-grid">
+      {{ field(form.report_key) }}
+      {{ field(form.name, hint='Optional — defaults to the report name.', placeholder='e.g. Monthly headcount for the board') }}
+      {{ field(form.frequency) }}
+      {{ field(form.range_key, hint='Monthly schedules usually cover last month; quarterly ones last quarter.') }}
+      {{ field(form.department_id) }}
+      {{ field(form.employment_type) }}
+    </div>
+    <fieldset class="field pick-fieldset {% if form.recipients.errors %}has-error{% endif %}">
+      <legend>Recipients</legend>
+      <p class="hint">People who can open reports. Each gets a copy computed with their own access.</p>
+      <ul class="pick-list">{% for c in form.recipients.choices %}<li><label class="checkbox"><input type="checkbox" name="recipients" value="{{ c.value }}" {% if c.value|int in (form.recipients.data or []) %}checked{% endif %}> {{ c.label }}</label></li>{% endfor %}</ul>
+      {% for e in form.recipients.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}
+    </fieldset>
+    <div class="stack-sm">
+      <label class="checkbox">{{ form.active() }} {{ form.active.label.text }}</label>
+      <label class="checkbox">{{ form.email_copy() }} {{ form.email_copy.label.text }}</label>
+      <label class="checkbox">{{ form.attach_excel() }} {{ form.attach_excel.label.text }}</label>
+      <p class="hint">The e-mail always links to the copy in HRMaster+. An Excel attachment contains personal data — only attach it when recipients' mailboxes are appropriate for that (Data Protection Act, 2012).</p>
+    </div>
+  </div>
+  <div class="card-footer form-actions">
+    <a class="btn btn-secondary" href="{{ url_for('reports.schedules') }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}Save schedule</button>
+  </div>
+</form>
+{% endblock %}

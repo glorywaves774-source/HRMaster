@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field, post_button, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Pay setup · {{ employee.full_name }}{% endblock %}
+{% block content %}
+{% set cur = current_user.organization.currency %}
+{{ breadcrumbs([('Employee pay', url_for('payroll.people')), (employee.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(employee, 'avatar-lg') }}<div><h1>{{ employee.full_name }}</h1><p>{{ employee.employee_number }}{% if employee.position %} · {{ employee.position.title }}{% endif %} · basic salary {% if employee.basic_salary %}<strong>{{ cur }} {{ money(employee.basic_salary) }}</strong>{% else %}<strong class="text-danger">not set</strong>{% endif %}</p></div></div>
+  <div class="page-actions">{% if current_user.has_permission('employees.manage', 'employees.sensitive') %}<a class="btn btn-secondary" href="{{ url_for('employees.edit', employee_id=employee.id) }}">{{ icon('pencil', 'icon-sm') }}Salary &amp; bank details</a>{% else %}<span class="small muted">Basic salary and bank details are maintained by HR in the employee record.</span>{% endif %}</div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Recurring allowances and deductions</h2></div>
+      {% if items %}
+      <div class="table-wrap"><table class="table table-stack">
+        <thead><tr><th>Component</th><th class="num">Value</th><th>Effective</th><th class="actions"></th></tr></thead>
+        <tbody>{% for it in items %}{% set ended = it.effective_to and it.effective_to < today %}<tr {% if ended %}class="row-muted"{% endif %}>
+          <td class="cell-primary"><strong>{{ it.component.name }}</strong> <span class="small muted">{{ it.component.kind_label }}</span>{% if it.note %}<div class="small muted">{{ it.note }}</div>{% endif %}</td>
+          <td data-label="Value" class="num">{% if it.component.calc == 'percent_basic' %}{{ it.value }}%{% else %}{{ money(it.value) }}{% endif %}</td>
+          <td data-label="Effective" class="small nowrap">from {{ it.effective_from.strftime('%d %b %Y') }}{% if it.effective_to %}<br>to {{ it.effective_to.strftime('%d %b %Y') }}{% endif %}</td>
+          <td class="actions">{% if not it.effective_to %}
+            <details class="inline-form"><summary class="btn btn-ghost btn-sm">End</summary>
+              <form method="post" action="{{ url_for('payroll.pay_item_action', employee_id=employee.id, item_id=it.id, action='end') }}" class="form">{{ end_form.csrf_token }}
+                <div class="field"><label for="end-{{ it.id }}">Last day</label><input id="end-{{ it.id }}" type="date" name="end_date" value="{{ today.isoformat() }}" required></div>
+                <button class="btn btn-secondary btn-sm" type="submit">End item</button></form></details>{% endif %}
+            {{ post_button(url_for('payroll.pay_item_action', employee_id=employee.id, item_id=it.id, action='delete'), 'Delete', 'trash-2', 'btn-ghost btn-sm', confirm='Remove this item entirely? Use “End” instead to keep history.', confirm_title='Delete pay item?', aria_label='Delete pay item') }}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% else %}{{ empty_state('banknote', 'No recurring items', 'Add allowances (transport, housing…), Tier 3 contributions or regular deductions.') }}{% endif %}
+      {% if has_components %}
+      <form method="post" class="card-body form card-section" novalidate>
+        {{ form.csrf_token }}<input type="hidden" name="which" value="item">
+        <h3>Add an item</h3>
+        <div class="form-grid">{{ field(form.component_id) }}{{ field(form.value, inputmode="decimal") }}{{ field(form.effective_from, hint="A new value for the same component ends the previous one.") }}{{ field(form.note) }}</div>
+        <div><button class="btn btn-primary" type="submit">{{ icon('plus', 'icon-sm') }}Add item</button></div>
+      </form>
+      {% else %}<div class="card-body"><p class="muted">Set up <a href="{{ url_for('payroll.components') }}">pay components</a> first.</p></div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Tax and payment</h2></div>
+      <form method="post" class="card-body form" novalidate>
+        {{ tax.csrf_token }}<input type="hidden" name="which" value="tax">
+        <label class="checkbox">{{ tax.tax_resident() }} {{ tax.tax_resident.label.text }} <span class="small muted">— non-residents pay a flat 25%</span></label>
+        <label class="checkbox">{{ tax.ssnit_exempt() }} {{ tax.ssnit_exempt.label.text }} <span class="small muted">— e.g. expatriates covered by a home-country scheme</span></label>
+        <div class="form-grid">
+          {{ field(tax.annual_tax_relief, inputmode="decimal", hint="Total of the reliefs on the employee's GRA relief approval (marriage, children's education, old age…). Spread over 12 months.") }}
+          {{ field(tax.payment_method) }}{{ field(tax.mobile_money_network) }}{{ field(tax.mobile_money_number, inputmode="tel") }}
+        </div>
+        <div><button class="btn btn-primary" type="submit">Save</button></div>
+      </form>
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('wallet', 'icon-sm') }} Monthly estimate</h3></div>
+      {% if estimate %}{% set r = estimate %}
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>Basic</dt><dd>{{ money(r.basic) }}</dd>
+        <dt>Allowances</dt><dd>{{ money(r.taxable_allowances + r.non_taxable_allowances) }}</dd>
+        <dt><strong>Gross</strong></dt><dd><strong>{{ money(r.gross) }}</strong></dd>
+        <dt>SSNIT 5.5%</dt><dd>−{{ money(r.ssnit_employee) }}</dd>
+        {% if r.pension_employee %}<dt>Tier 3</dt><dd>−{{ money(r.pension_employee) }}</dd>{% endif %}
+        <dt>PAYE</dt><dd>−{{ money(r.paye) }}</dd>
+        {% if r.other_deductions %}<dt>Other deductions</dt><dd>−{{ money(r.other_deductions) }}</dd>{% endif %}
+        <dt><strong>Net pay</strong></dt><dd><strong>{{ cur }} {{ money(r.net_pay) }}</strong></dd>
+        <dt>Employer SSNIT 13%</dt><dd>{{ money(r.ssnit_employer) }}</dd>
+      </dl><p class="small muted" style="margin-top:var(--space-3)">Full month, rule set {{ r.rule_set }}, before one-off inputs, unpaid leave or overtime.</p>
+      {% for n in r.notes %}<p class="small muted">{{ n }}</p>{% endfor %}</div>
+      {% elif rules_error %}<div class="card-body"><p class="muted">{{ rules_error }}</p></div>
+      {% else %}<div class="card-body"><p class="muted">Set a basic salary to see an estimate.</p></div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

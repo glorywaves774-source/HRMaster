@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}{{ vacancy.title }}{% endblock %}
+{% macro stars(x) -%}{% if x %}<span class="score-pill" title="Average interview score">{{ icon('star', 'icon-sm') }}{{ x.average }}</span>{% endif %}{%- endmacro %}
+{% block content %}
+{% set v = vacancy %}
+{% set manage = current_user.has_permission('recruitment.manage') %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index') if manage else None), (v.title, None)]) }}
+<div class="page-header">
+  <div><h1>{{ v.title }} {{ badge(v.status_label, vac_tones[v.status]) }}</h1>
+    <p><span class="mono">{{ v.reference }}</span>{% if v.department %} · {{ v.department.name }}{% endif %} · {{ v.location or 'No location' }} · {{ v.openings }} opening{{ 's' if v.openings != 1 }}{% if v.closing_date %} · closes {{ v.closing_date.strftime('%d %b %Y') }}{% endif %}{% if v.hiring_manager %} · hiring manager {{ v.hiring_manager.full_name }}{% endif %}</p></div>
+  {% if manage %}<div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('recruitment.add_applicant', vacancy_id=v.id) }}">{{ icon('user-plus', 'icon-sm') }}Add applicant</a>
+    <a class="btn btn-ghost" href="{{ url_for('recruitment.edit_vacancy', vacancy_id=v.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+    {% if v.status in ('draft', 'closed') %}{{ post_button(url_for('recruitment.vacancy_status', vacancy_id=v.id, status='open'), 'Publish' if v.status == 'draft' else 'Reopen', 'send', 'btn-primary') }}{% endif %}
+    {% if v.status == 'open' %}{{ post_button(url_for('recruitment.vacancy_status', vacancy_id=v.id, status='closed'), 'Close applications', 'lock', 'btn-secondary', confirm='The job will no longer accept applications. You can keep working on existing applicants.', confirm_title='Close applications?') }}{% endif %}
+    {% if v.status in ('draft', 'open', 'closed') %}{{ post_button(url_for('recruitment.vacancy_status', vacancy_id=v.id, status='cancelled'), 'Cancel', 'x', 'btn-ghost', confirm='The vacancy will be removed from the careers page.', confirm_title='Cancel vacancy?') }}{% endif %}
+  </div>{% endif %}
+</div>
+{% if note %}<div class="alert alert-warning">{{ icon('triangle-alert') }}<p>{{ note }}</p></div>{% endif %}
+{% if v.status == 'open' and v.is_public %}<div class="alert alert-info">{{ icon('globe') }}<p>Live on your careers page: <a href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a></p></div>{% endif %}
+<div class="flex justify-between items-center" style="margin-bottom:var(--space-3)">
+  <nav class="tabs" style="margin:0;border:0" aria-label="View"><a href="?view=board" {% if view == 'board' %}aria-current="page"{% endif %}>Pipeline</a><a href="?view=list" {% if view == 'list' %}aria-current="page"{% endif %}>List ({{ apps|length }})</a></nav>
+</div>
+{% if not apps %}
+<section class="card">{{ empty_state('users', 'No applicants yet', 'Applications from your careers page appear here. You can also add walk-in or referred candidates.') }}</section>
+{% elif view == 'board' %}
+<div class="pipeline" role="list">
+  {% for key, label in stages %}{% if key not in ('withdrawn',) or board[key] %}
+  <section class="pipeline-col {% if key in ('rejected', 'withdrawn') %}is-closed{% endif %}" role="listitem" aria-label="{{ label }}">
+    <header><span>{{ label }}</span><span class="badge badge-{{ stage_tones[key] }}">{{ board[key]|length }}</span></header>
+    {% for a in board[key] %}
+    <a class="pipeline-card" href="{{ url_for('recruitment.application', app_id=a.id) }}">
+      <strong>{{ a.candidate.full_name }}</strong>
+      <span class="small muted">{{ source_labels[a.source] }} · {{ a.created_at|dt }}</span>
+      <span class="pipeline-card-foot">{{ stars(summaries[a.id]) }}{% if a.offer %}{{ badge('Offer ' ~ a.offer.status, offer_tones[a.offer.status], False) }}{% endif %}{% if a.rejection_reason %}<span class="small muted">{{ rejection_labels[a.rejection_reason] }}</span>{% endif %}</span>
+    </a>
+    {% else %}<p class="small muted pipeline-empty">—</p>{% endfor %}
+  </section>{% endif %}{% endfor %}
+</div>
+{% else %}
+<section class="card"><div class="table-wrap"><table class="table table-stack">
+  <thead><tr><th>Candidate</th><th>Stage</th><th>Score</th><th>Source</th><th>Applied</th></tr></thead>
+  <tbody>{% for a in apps %}<tr>
+    <td class="cell-primary"><a href="{{ url_for('recruitment.application', app_id=a.id) }}"><strong>{{ a.candidate.full_name }}</strong></a><div class="small muted">{{ a.candidate.email }}</div></td>
+    <td data-label="Stage">{{ badge(a.stage_label, stage_tones[a.stage]) }}</td>
+    <td data-label="Score">{{ stars(summaries[a.id]) or '—' }}</td>
+    <td data-label="Source">{{ source_labels[a.source] }}</td>
+    <td data-label="Applied" class="nowrap">{{ a.created_at|dt }}</td>
+  </tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+{% endblock %}

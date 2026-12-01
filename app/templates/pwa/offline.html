@@ -1,0 +1,27 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon, brand_mark with context %}
+{% block title %}You're offline{% endblock %}
+{% block body %}
+<main class="error-page offline-page" id="main">
+  <div class="card offline-card">
+    <div class="card-body">
+      <div class="offline-head">{{ brand_mark() }}<span class="badge badge-warning">{{ icon('wifi-off', 'icon-sm') }} Offline</span></div>
+      <h1>No connection</h1>
+      <p class="muted">HRMaster+ needs the internet for most things. Your data isn't stored on this phone.</p>
+      <section class="offline-clock" data-offline-clock-panel hidden>
+        <h2>Clock in or out anyway</h2>
+        <p class="small muted">We'll keep the time on this phone and send it as soon as you're back online. Your supervisor can see that it was recorded offline.</p>
+        <div class="offline-actions">
+          <button type="button" class="btn btn-primary btn-lg" data-offline-punch="in">{{ icon('log-in') }}Clock in</button>
+          <button type="button" class="btn btn-secondary btn-lg" data-offline-punch="out">{{ icon('log-out') }}Clock out</button>
+          <button type="button" class="btn btn-ghost" data-offline-punch="break_start">{{ icon('clock') }}Start break</button>
+          <button type="button" class="btn btn-ghost" data-offline-punch="break_end">{{ icon('play') }}End break</button>
+        </div>
+        <ul class="offline-queue small" data-offline-queue aria-live="polite"></ul>
+      </section>
+      <p class="small muted" data-offline-no-user>Sign in once while online on this phone to be able to clock in offline.</p>
+      <button type="button" class="btn btn-secondary btn-block" data-reload>{{ icon('refresh-cw', 'icon-sm') }}Try again</button>
+    </div>
+  </div>
+</main>
+{% endblock %}

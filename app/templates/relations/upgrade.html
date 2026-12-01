@@ -1,0 +1,14 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Employee relations{% endblock %}
+{% block content %}
+<section class="card" style="max-width:680px;margin:var(--space-8) auto">
+  <div class="card-body" style="text-align:center;padding:var(--space-8)">
+    <div class="stat-icon teal" style="margin:0 auto var(--space-4);width:56px;height:56px">{{ icon('scale') }}</div>
+    <h1 style="font-size:var(--text-2xl)">Employee relations is part of the Business plan</h1>
+    <p class="muted">Confidential disciplinary and grievance cases — queries, hearings, decisions and appeals with letters, a warnings register and reports — are included in Business (GH₵750/month) and Enterprise. Your organization is on the <strong>{{ current_user.organization.plan_info.name }}</strong> plan.</p>
+    <p class="muted small">Ask your organization administrator to change plan, or contact HRMaster+ support.</p>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">{{ icon('arrow-left', 'icon-sm') }}Back to dashboard</a>
+  </div>
+</section>
+{% endblock %}

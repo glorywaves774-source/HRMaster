@@ -1,0 +1,57 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, post_button, empty_state with context %}
+{% block title %}Webhook endpoint{% endblock %}
+{% macro delivery_badge(d) -%}
+{% if d.status == 'delivered' %}{{ badge('Delivered', 'success') }}{% elif d.status == 'failed' %}{{ badge('Failed', 'danger') }}{% elif d.attempts %}{{ badge('Retrying', 'warning') }}{% else %}{{ badge('Waiting', 'info') }}{% endif %}
+{%- endmacro %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index')), ('Webhook endpoint', None)]) }}
+<div class="page-header"><div class="min-w-0"><h1 class="mono truncate-line webhook-title">{{ ep.url }}</h1><p>{{ ep.description or 'Webhook endpoint' }}</p></div>
+  <div class="page-actions">
+    {{ post_button(url_for('integrations.test_webhook', wid=ep.id), 'Send test event', 'send', 'btn-primary') }}
+    <a class="btn btn-secondary" href="{{ url_for('integrations.edit_webhook', wid=ep.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+  </div></div>
+{% if not ep.active %}<div class="alert alert-warning">{{ icon('triangle-alert') }}<p><strong>This endpoint is off</strong> — no events are sent.{% if ep.disabled_reason %} {{ ep.disabled_reason }}{% endif %} <a href="{{ url_for('integrations.edit_webhook', wid=ep.id) }}">Turn it back on</a> once it works; waiting events are then sent.</p></div>{% endif %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header card-header-wrap"><h2>Recent deliveries</h2>
+      <div class="chip-row">{% for st, label in ((None, 'All'), ('delivered', 'Delivered'), ('failed', 'Failed'), ('queued', 'Waiting')) %}<a class="chip {% if status == st %}chip-active{% endif %}" href="{{ url_for('integrations.webhook', wid=ep.id, status=st) }}">{{ label }}</a>{% endfor %}</div></div>
+    {% if deliveries %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>When</th><th>Event</th><th>Result</th><th class="num">Attempts</th><th></th></tr></thead>
+      <tbody>{% for d in deliveries %}
+        <tr>
+          <td data-label="When" class="nowrap">{{ d.created_at|dt('%d %b, %H:%M') }}</td>
+          <td data-label="Event"><a class="mono" href="{{ url_for('integrations.delivery', did=d.id) }}">{{ d.event }}</a>{% if d.redelivery_of_id %} <span class="small muted">resent</span>{% endif %}</td>
+          <td data-label="Result">{{ delivery_badge(d) }}{% if d.last_status_code %} <span class="small muted nowrap">HTTP {{ d.last_status_code }}{% if d.duration_ms is not none %} · {{ d.duration_ms }} ms{% endif %}</span>{% endif %}
+            {% if d.last_error and d.status != 'delivered' %}<div class="small muted">{{ d.last_error[:120] }}{% if d.next_attempt_at and d.status == 'queued' %} · next try {{ d.next_attempt_at|dt('%d %b %H:%M') }}{% endif %}</div>{% endif %}</td>
+          <td data-label="Attempts" class="num">{{ d.attempts }}</td>
+          <td>{% if d.status != 'queued' %}{{ post_button(url_for('integrations.redeliver', did=d.id), 'Resend', 'rotate-cw', 'btn-ghost btn-sm') }}{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state('webhook', 'Nothing sent yet', 'Send a test event, or wait for the next change in HRMaster+.') }}{% endif %}
+  </section>
+  <aside class="stack">
+    <section class="card">
+      <div class="card-header"><h3>Details</h3></div>
+      <div class="card-body">
+        <dl class="kv kv-narrow"><dt>Status</dt><dd>{% if not ep.active %}{{ badge('Off', 'warning') }}{% elif ep.consecutive_failures %}{{ badge('Failing', 'danger') }} <span class="small muted">{{ ep.consecutive_failures }} failed in a row</span>{% else %}{{ badge('Active', 'success') }}{% endif %}</dd>
+          <dt>Last success</dt><dd>{{ ep.last_success_at|dt if ep.last_success_at else '—' }}</dd>
+          <dt>Events</dt><dd><div class="chip-row">{% for e in ep.events %}<span class="badge badge-neutral no-dot mono" title="{{ events.get(e, '') }}">{{ e }}</span>{% endfor %}</div></dd></dl>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('shield-check', 'icon-sm') }} Signing secret</h3></div>
+      <div class="card-body form">
+        <details class="secret-box"><summary>Show secret</summary>
+          <div class="copy-field"><input id="wh-secret" type="text" readonly value="{{ ep.secret }}" aria-label="Signing secret"><button type="button" class="btn btn-secondary" data-copy="#wh-secret">{{ icon('copy', 'icon-sm') }}Copy</button></div></details>
+        <p class="small muted mb-0">Every request carries <span class="mono">HRMaster-Signature: t=…,v1=…</span> — an HMAC-SHA256 of <span class="mono">t + "." + body</span> with this secret. Failed deliveries are retried after {{ retry_minutes|map('string')|join(', ') }} minutes.</p>
+        {{ post_button(url_for('integrations.rotate_webhook', wid=ep.id), 'Rotate secret', 'refresh-cw', 'btn-secondary btn-sm', confirm='Your receiving system must be updated with the new secret, or it will reject our messages.', confirm_title='Create a new signing secret?', confirm_ok='Rotate') }}
+      </div>
+    </section>
+    <section class="card"><div class="card-body">
+      {{ post_button(url_for('integrations.delete_webhook', wid=ep.id), 'Delete endpoint', 'trash-2', 'btn-ghost btn-sm text-danger', confirm='Its delivery history is deleted too.', confirm_title='Delete this endpoint?', confirm_ok='Delete') }}
+    </div></section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}Payroll settings{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), ('Settings', None)]) }}
+<div class="page-header"><div><h1>Payroll settings</h1><p>How part months, overtime and absences are paid. Changes mark draft runs for recalculation.</p></div></div>
+<form method="post" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">
+      {{ field(form.pay_day, inputmode="numeric", hint="Used as the default pay date of new runs (last day of the month if shorter).") }}
+      {{ field(form.proration_basis, hint="Used for joiners, leavers and unpaid leave.") }}
+      {{ field(form.overtime_multiplier, inputmode="decimal", hint="Ghana's Labour Act sets no overtime rate; use your contracts or collective agreement (1.5 is common).") }}
+      {{ field(form.hours_per_month, inputmode="decimal", hint="Hourly pay = basic ÷ these hours. 40 h/week ≈ 173.33.") }}
+    </div>
+    <label class="checkbox">{{ form.deduct_absence() }} {{ form.deduct_absence.label.text }}</label>
+    <p class="small muted" style="margin-top:-8px">Only switch this on if everyone clocks in reliably: a scheduled working day with no clock-in, holiday or approved leave is deducted. Unpaid leave is always deducted.</p>
+    {{ field(form.payslip_note, hint="E.g. “Queries to payroll@yourorg.com within 7 days.”") }}
+    <label class="checkbox">{{ form.email_payslips() }} {{ form.email_payslips.label.text }}</label>
+    {{ field(form.payslip_password, hint="Applies to downloaded and e-mailed payslip PDFs. Employees without a date of birth on file use their staff number. The password is never written in the e-mail.") }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('payroll.index') }}">Cancel</a><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>
+{% endblock %}

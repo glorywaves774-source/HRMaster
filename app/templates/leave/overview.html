@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, pagination, breadcrumbs with context %}
+{% from "leave/_macros.html" import leave_status, type_dot, period with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Leave overview{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Leave overview', None)]) }}
+<div class="page-header"><div><h1>Leave overview</h1><p>Who is away, who is going, and every request{% if not current_user.has_permission('leave.manage') %} in your team{% endif %}.</p></div>
+  <div class="page-actions">
+    {% if pending %}<a class="btn btn-primary" href="{{ url_for('leave.approvals') }}">{{ icon('check-circle-2') }}{{ pending }} to approve</a>{% endif %}
+    {% if current_user.has_permission('leave.manage') %}<a class="btn btn-secondary" href="{{ url_for('leave.record') }}">{{ icon('plus') }}Record leave</a>{% endif %}
+  </div></div>
+<div class="grid grid-2 mb-4">
+  <section class="card">
+    <div class="card-header"><h2>On leave today ({{ on_leave|length }})</h2></div>
+    {% if on_leave %}<ul class="list">{% for r in on_leave %}<li class="list-item">{{ emp_avatar(r.employee, 'avatar-sm') }}<div style="flex:1"><a href="{{ url_for('leave.request_detail', rid=r.id) }}"><strong>{{ r.employee.full_name }}</strong></a><div class="meta">{{ type_dot(r.leave_type) }} {{ r.leave_type.name }} · back after {{ r.end_date.strftime('%a %d %b') }}{% if r.relief_employee %} · {{ r.relief_employee.full_name }} covering{% endif %}</div></div></li>{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">Nobody is on leave today.</div>{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-header"><h2>Next 30 days ({{ upcoming|length }})</h2></div>
+    {% if upcoming %}<ul class="list">{% for r in upcoming %}<li class="list-item">{{ emp_avatar(r.employee, 'avatar-sm') }}<div style="flex:1"><a href="{{ url_for('leave.request_detail', rid=r.id) }}"><strong>{{ r.employee.full_name }}</strong></a><div class="meta">{{ type_dot(r.leave_type) }} {{ r.leave_type.name }} · {{ period(r) }}</div></div></li>{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No approved leave in the next 30 days.</div>{% endif %}
+  </section>
+</div>
+<section class="card">
+  <div class="card-header"><h2>All requests</h2></div>
+  <nav class="tabs" style="padding:0 var(--space-5);margin:0">
+    <a href="{{ url_for('leave.overview') }}" {% if not status %}aria-current="page"{% endif %}>All</a>
+    {% for s in ['pending', 'approved', 'rejected', 'cancelled'] %}<a href="{{ url_for('leave.overview', status=s) }}" {% if status == s %}aria-current="page"{% endif %}>{{ s|capitalize }}</a>{% endfor %}
+  </nav>
+  {% if page and page.items %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th class="num">Days</th><th>Status</th></tr></thead>
+    <tbody>{% for r in page.items %}<tr>
+      <td class="cell-primary"><a href="{{ url_for('leave.request_detail', rid=r.id) }}"><strong>{{ r.employee.full_name }}</strong></a></td>
+      <td data-label="Leave">{{ type_dot(r.leave_type) }} {{ r.leave_type.name }}</td>
+      <td data-label="Dates">{{ period(r) }}</td>
+      <td data-label="Days" class="num">{{ d1(r.days) }}</td>
+      <td data-label="Status">{{ leave_status(r) }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {{ pagination(page, 'leave.overview') }}
+  {% else %}{{ empty_state('calendar-days', 'No requests', 'Leave requests will appear here.') }}{% endif %}
+</section>
+{% endblock %}

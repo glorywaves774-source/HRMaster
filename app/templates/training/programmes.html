@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Training programmes{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Training programmes</h1><p>The courses your organization offers. Schedule sessions of a programme to run it.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('training.providers') }}">{{ icon('building', 'icon-sm') }}Providers</a><a class="btn btn-primary" href="{{ url_for('training.new_programme') }}">{{ icon('plus') }}New programme</a></div></div>
+<section class="card">
+  {% if items %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Programme</th><th>Category</th><th>Provider</th><th class="num">Hours</th><th class="num">Cost / person</th><th>Certificate</th></tr></thead><tbody>
+  {% for p in items %}<tr {% if p.status == 'archived' %}class="muted"{% endif %}>
+    <td data-label="Programme"><a href="{{ url_for('training.programme', pid=p.id) }}"><strong>{{ p.title }}</strong></a> <span class="meta">{{ p.code }}</span>{% if p.mandatory %} {{ badge('Mandatory', 'danger', False) }}{% endif %}{% if p.status == 'archived' %} {{ badge('Archived', 'neutral', False) }}{% endif %}</td>
+    <td data-label="Category">{{ p.category_label }}<div class="meta">{{ p.delivery_label }}</div></td>
+    <td data-label="Provider">{{ p.provider.name if p.provider else 'Internal' }}</td>
+    <td data-label="Hours" class="num">{{ p.duration_hours|round(1) if p.duration_hours else '—' }}</td>
+    <td data-label="Cost / person" class="num">{{ 'GH₵{:,.2f}'.format(p.cost_per_participant) if p.cost_per_participant else '—' }}</td>
+    <td data-label="Certificate">{% if p.issues_certificate %}{{ 'Valid ' ~ p.certificate_valid_months ~ ' months' if p.certificate_valid_months else 'No expiry' }}{% else %}<span class="muted">—</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('layers', 'No programmes yet', 'Add the courses you run — fire safety, induction, Excel, leadership — then schedule sessions.', url_for('training.new_programme'), 'New programme') }}{% endif %}
+</section>
+{% endblock %}

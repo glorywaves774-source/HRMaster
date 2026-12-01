@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Open a disciplinary case' if kind == 'disciplinary' else 'Record a grievance' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Employee relations', url_for('relations.index')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1><p>{% if kind == 'disciplinary' %}Record the allegation. The employee isn't told anything until you issue a query, suspend them or invite them to a hearing.{% else %}Record a grievance an employee raised in person or in writing. Employees can also raise grievances themselves in self-service.{% endif %}</p></div></div>
+<nav class="tabs" aria-label="Case type">
+  <a class="tab" href="{{ url_for('relations.new_case', kind='disciplinary') }}" {% if kind == 'disciplinary' %}aria-current="page"{% endif %}>Disciplinary</a>
+  <a class="tab" href="{{ url_for('relations.new_case', kind='grievance') }}" {% if kind == 'grievance' %}aria-current="page"{% endif %}>Grievance</a>
+</nav>
+<form method="post" class="card" style="max-width:880px" novalidate>
+  {{ form.csrf_token }}<input type="hidden" name="kind" value="{{ kind }}">
+  <div class="card-body form"><div class="form-grid">
+    {{ field(form.employee_id, label='Employee' if kind == 'disciplinary' else 'Raised by') }}
+    {% if kind == 'grievance' %}{{ field(form.respondent_id, hint="The person the complaint is about can never see the case.") }}{% else %}{{ field(form.severity) }}{% endif %}
+    {{ field(form.category) }}{{ field(form.incident_date) }}
+    {{ field(form.title, cls="span-2", placeholder="e.g. Unauthorised use of company fuel card" if kind == 'disciplinary' else "e.g. Overtime not paid for October") }}
+    {{ field(form.summary, cls="span-2", rows=6, hint="Facts only: what happened, when, where, who was present. This is encrypted and visible only to people with access to the case.") }}
+    {% if kind == 'grievance' %}{{ field(form.desired_outcome, cls="span-2", rows=2) }}{% endif %}
+  </div>
+  <label class="checkbox">{{ form.restricted() }} {{ form.restricted.label.text }}</label>
+  <p class="small muted" style="margin:0">By default the whole HR team can see a case. Cases involving a member of the HR team are restricted automatically. You become the case handler.</p>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('relations.index') }}">Cancel</a><button class="btn btn-primary" type="submit">Open case</button></div>
+</form>
+{% endblock %}

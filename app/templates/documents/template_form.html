@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit template' if t else 'New letter template' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Letter templates', url_for('documents.templates')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+<div class="grid grid-main-aside">
+<form method="post" class="card" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.name) }}{{ field(form.kind) }}</div>
+    {{ field(form.subject, placeholder="e.g. Confirmation of appointment") }}
+    {{ field(form.body, rows=18, cls="mono-area", hint="Plain text. Leave a blank line between paragraphs. The letterhead, date, reference, addressee and signature block are added automatically.") }}
+    <div class="form-grid">{{ field(form.signatory_name) }}{{ field(form.signatory_title) }}</div>
+    <label class="checkbox">{{ form.requires_signature() }} {{ form.requires_signature.label.text }}</label>
+    <label class="checkbox">{{ form.share_with_employee() }} {{ form.share_with_employee.label.text }}</label>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('documents.templates') }}">Cancel</a><button class="btn btn-primary" type="submit">Save template</button></div>
+</form>
+<aside class="card merge-help"><div class="card-header"><h3>Merge fields</h3></div>
+  <div class="card-body small">
+    <p class="muted" style="margin-top:0">Click a field to insert it where your cursor is in the letter. It is replaced with the employee's details when you generate the letter.</p>
+    <ul class="merge-list">{% for k, label in fields %}<li><button type="button" class="merge-chip" data-insert="#body" data-text="{{ '{{ ' ~ k ~ ' }}' }}" title="Insert into the letter">{{ '{{ ' ~ k ~ ' }}' }}</button><span>{{ label }}</span></li>{% endfor %}</ul>
+    <p class="muted"><strong>Your own fields:</strong> write <code>{{ '{{ custom.effective_date }}' }}</code> (letters, numbers and underscores). You'll be asked for the value each time you generate the letter.</p>
+    <p class="muted">The salary field needs access to restricted employee fields.</p>
+  </div></aside>
+</div>
+{% endblock %}

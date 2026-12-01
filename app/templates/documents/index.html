@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "documents/_macros.html" import due, sig_badge with context %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Documents &amp; contracts</h1><p>Policies, letters, signatures and everything with an expiry date.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('documents.new_document') }}">{{ icon('upload', 'icon-sm') }}Publish a document</a><a class="btn btn-primary" href="{{ url_for('documents.new_letter') }}">{{ icon('file-plus', 'icon-sm') }}Generate a letter</a></div></div>
+<div class="grid grid-4">
+  <a class="card stat-card" href="{{ url_for('documents.expiring') }}"><div class="stat-top"><span class="stat-label">Expiring in 60 days</span><span class="stat-icon">{{ icon('calendar-clock') }}</span></div><div class="stat-value">{{ o.expiring|length }}</div><div class="stat-meta">{{ o.overdue|length }} already past due</div></a>
+  <a class="card stat-card" href="{{ url_for('documents.signatures') }}"><div class="stat-top"><span class="stat-label">Awaiting signature</span><span class="stat-icon">{{ icon('pen-line') }}</span></div><div class="stat-value">{{ o.pending_signatures|length }}</div><div class="stat-meta">open requests</div></a>
+  <a class="card stat-card" href="{{ url_for('documents.library') }}"><div class="stat-top"><span class="stat-label">Library</span><span class="stat-icon teal">{{ icon('book-open') }}</span></div><div class="stat-value">{{ o.library }}</div><div class="stat-meta">{{ o.review_due|length }} due for review</div></a>
+  <a class="card stat-card" href="{{ url_for('documents.templates') }}"><div class="stat-top"><span class="stat-label">Letter templates</span><span class="stat-icon">{{ icon('file-text') }}</span></div><div class="stat-value">{{ o.templates }}</div><div class="stat-meta">ready to use</div></a>
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-header"><h2>Coming up</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('documents.expiring') }}">All</a></div>
+    {% if o.expiring %}<ul class="list">{% for i in o.expiring[:8] %}
+      <li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon(i.icon, 'icon-sm') }}</span><div style="flex:1;min-width:200px"><a href="{{ i.url }}"><strong>{{ i.title }}</strong></a><div class="meta">{{ i.kind }}{% if i.employee %} · {{ i.employee.full_name }}{% endif %} · {{ i.what }} {{ i.date.strftime('%d %b %Y') }}</div></div>{{ due(i.days) }}</li>
+    {% endfor %}</ul>{% else %}<div class="card-body small muted">Nothing expires in the next 60 days.</div>{% endif %}</section>
+  <section class="card"><div class="card-header"><h2>Recent letters</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('documents.letters') }}">All letters</a></div>
+    {% if o.recent_letters %}<ul class="list">{% for l in o.recent_letters %}
+      <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.letter', lid=l.id) }}"><strong>{{ l.subject }}</strong></a><div class="meta"><span class="mono">{{ l.reference }}</span> · {{ l.employee.full_name }} · {{ l.issued_at|localtime('%d %b %Y') }}</div></div>{% if l.voided_at %}{{ badge('Void', 'danger', False) }}{% endif %}</li>
+    {% endfor %}</ul>
+    {% else %}{{ empty_state('file-text', 'No letters yet', 'Install the standard templates, then generate appointment, confirmation or introduction letters in a few clicks.', url_for('documents.templates'), 'Letter templates') }}{% endif %}</section>
+</div>
+{% if o.pending_signatures %}<section class="card"><div class="card-header"><h2>Waiting for signatures</h2></div>
+  <ul class="list">{% for r in o.pending_signatures[:8] %}<li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.signature', sid=r.id) }}"><strong>{{ r.title }}</strong></a><div class="meta">{{ r.employee.full_name }} · sent {{ r.requested_at|localtime('%d %b') }} · {{ 'opened' if r.viewed_at else 'not opened yet' }}</div></div>{{ sig_badge(r) }}<span class="small muted">until {{ r.expires_on.strftime('%d %b') }}</span></li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

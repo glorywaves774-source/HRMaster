@@ -1,0 +1,22 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block page_title %}Careers{% endblock %}
+{% block content %}
+<section class="careers-hero">
+  <h1>Work with {{ org.name }}</h1>
+  <p class="muted">{{ jobs|length }} open position{{ 's' if jobs|length != 1 }}</p>
+</section>
+{% if jobs %}
+<ul class="job-list">
+  {% for v in jobs %}
+  <li><a class="job-card" href="{{ url_for('careers.job', org_slug=org.slug, slug=v.slug) }}">
+    <div><h2>{{ v.title }}</h2>
+      <p class="muted small">{% if v.department %}{{ v.department.name }} · {% endif %}{{ v.location or 'Location to be confirmed' }} · {{ v.employment_type|replace('_', ' ')|capitalize }}</p></div>
+    <div class="job-card-meta">{% if v.closing_date %}<span class="small muted">Closes {{ v.closing_date.strftime('%d %b %Y') }}</span>{% endif %}<span class="btn btn-secondary btn-sm">View role {{ icon('chevron-right', 'icon-sm') }}</span></div>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card">{{ empty_state('briefcase', 'No open positions right now', 'Please check back soon.') }}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit programme' if programme else 'New training programme' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Programmes', url_for('training.programmes')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+<form method="post" class="card" style="max-width:880px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">
+      {{ field(form.title, cls="span-2", placeholder="e.g. Fire safety and evacuation") }}
+      {{ field(form.code, placeholder="FIRE-01", hint="Letters, numbers and dashes.") }}{{ field(form.category) }}
+      {{ field(form.provider_id, hint="Leave blank for training run in-house.") }}{{ field(form.delivery) }}
+      {{ field(form.description, cls="span-2", rows=3) }}
+      {{ field(form.duration_hours, inputmode="decimal") }}{{ field(form.cost_per_participant, inputmode="decimal", hint="GH₵ — fees, materials, per person.") }}
+      {{ field(form.skills, cls="span-2", placeholder="e.g. First aid, Fire safety", hint="Separate with commas. Participants who pass get these skills at Intermediate level.") }}
+    </div>
+    <label class="checkbox">{{ form.issues_certificate() }} {{ form.issues_certificate.label.text }}</label>
+    <div class="form-grid">{{ field(form.certificate_valid_months, inputmode="numeric", hint="Blank if the certificate doesn't expire. Renewal reminders start 60 days before expiry.") }}</div>
+    <label class="checkbox">{{ form.mandatory() }} {{ form.mandatory.label.text }}</label>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('training.programme', pid=programme.id) if programme else url_for('training.programmes') }}">Cancel</a><button class="btn btn-primary" type="submit">Save programme</button></div>
+</form>
+{% endblock %}

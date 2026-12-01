@@ -1,0 +1,64 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field with context %}
+{% from "payroll/_macros.html" import run_status, amt with context %}
+{% block title %}Payroll{% endblock %}
+{% block content %}
+{% set cur = current_user.organization.currency %}
+<div class="page-header">
+  <div><h1>Payroll</h1><p>Monthly payroll runs with Ghana PAYE and SSNIT, approval and payslips.</p></div>
+  {% if rules %}<div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('payroll.rules') }}">{{ icon('landmark', 'icon-sm') }}Rates in force: {{ rules.code }}</a></div>{% endif %}
+</div>
+{% if current_user.has_permission('payroll.process') and (not setup.components or setup.no_salary or setup.no_account) %}
+<section class="card">
+  <div class="card-header"><h2>{{ icon('list-checks', 'icon-sm') }} Before you run payroll</h2></div>
+  <ul class="list">
+    <li class="list-item"><span class="list-icon">{{ icon('check-circle-2' if setup.components else 'circle-alert', 'icon-sm') }}</span><div style="flex:1"><strong>Pay components</strong><div class="meta">{% if setup.components %}Allowances and deductions are set up.{% else %}Load the Ghana defaults (allowances, overtime, bonus, Tier 3, loans…).{% endif %}</div></div><a class="btn btn-secondary btn-sm" href="{{ url_for('payroll.components') }}">Open</a></li>
+    <li class="list-item"><span class="list-icon">{{ icon('check-circle-2' if not setup.no_salary else 'circle-alert', 'icon-sm') }}</span><div style="flex:1"><strong>Basic salaries</strong><div class="meta">{% if setup.no_salary %}{{ setup.no_salary }} of {{ setup.employees }} current employees have no basic salary and will not be paid.{% else %}Every current employee has a basic salary.{% endif %}</div></div><a class="btn btn-secondary btn-sm" href="{{ url_for('payroll.people') }}">Open</a></li>
+    <li class="list-item"><span class="list-icon">{{ icon('check-circle-2' if not setup.no_account else 'circle-alert', 'icon-sm') }}</span><div style="flex:1"><strong>Payment details</strong><div class="meta">{% if setup.no_account %}{{ setup.no_account }} employee(s) have no bank account or mobile money number.{% else %}Everyone has payment details.{% endif %}</div></div><a class="btn btn-secondary btn-sm" href="{{ url_for('payroll.people') }}">Open</a></li>
+  </ul>
+</section>
+{% endif %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>Payroll runs</h2></div>
+    {% if runs %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Period</th><th>Status</th><th class="num">Employees</th><th class="num">Gross</th><th class="num">Net pay</th><th>Pay date</th></tr></thead>
+      <tbody>{% for r in runs %}<tr {% if r.status == 'reversed' %}class="row-muted"{% endif %}>
+        <td class="cell-primary"><a href="{{ url_for('payroll.run', run_id=r.id) }}"><strong>{{ r.label }}</strong></a>{% if r.rule_set_code %}<div class="small muted mono">{{ r.rule_set_code }}</div>{% endif %}</td>
+        <td data-label="Status">{{ run_status(r) }}{% if r.status == 'draft' and r.is_calculated and r.needs_recalc %} {{ badge('Needs recalculation', 'warning', False) }}{% endif %}</td>
+        <td data-label="Employees" class="num">{{ r.employee_count if r.is_calculated else '—' }}</td>
+        <td data-label="Gross" class="num">{{ amt(r.total('gross')) if r.is_calculated else '—' }}</td>
+        <td data-label="Net pay" class="num"><strong>{{ amt(r.total('net_pay')) if r.is_calculated else '—' }}</strong></td>
+        <td data-label="Pay date" class="nowrap">{{ r.pay_date.strftime('%d %b %Y') }}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty_state('wallet', 'No payroll runs yet', 'Create the first run for a month. You can review and recalculate as often as you need before submitting it for approval.') }}{% endif %}
+  </section>
+  <aside>
+    {% if current_user.has_permission('payroll.process') %}
+    <section class="card">
+      <div class="card-header"><h3>New payroll run</h3></div>
+      <form method="post" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        <div class="form-grid">{{ field(form.month) }}{{ field(form.year, inputmode="numeric") }}</div>
+        {{ field(form.pay_date, hint="Defaults to your usual pay day.") }}
+        {{ field(form.notes) }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('plus', 'icon-sm') }}Create run</button></div>
+      </form>
+    </section>
+    {% endif %}
+    {% if rules %}
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('landmark', 'icon-sm') }} Statutory rates today</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>Tax-free monthly income</dt><dd>{{ cur }} {{ money(rules.paye_bands[0][0]) }}</dd>
+        <dt>Top PAYE rate</dt><dd>{{ (rules.paye_top_rate * 100)|round(1) }}% above {{ money(rules.paye_top_threshold) }}</dd>
+        <dt>SSNIT employee / employer</dt><dd>5.5% / 13%</dd>
+        <dt>Tier 1 / Tier 2</dt><dd>13.5% / 5%</dd>
+        <dt>Max insurable (monthly)</dt><dd>{{ cur }} {{ money(rules.ssnit_max_insurable) }}</dd>
+      </dl><p class="small muted" style="margin-top:var(--space-3)">{{ rules.title }}. <a href="{{ url_for('payroll.rules') }}">Bands and sources</a></p></div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% set d = data %}
+{% set months = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+{% macro longdate(iso) -%}{{ iso[8:10]|int }} {{ months[iso[5:7]|int - 1] }} {{ iso[:4] }}{%- endmacro %}
+<article class="card letter {% if draft %}is-draft{% endif %}">
+  <header class="letter-head">
+    <div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('careers.logo', org_slug=org.slug) }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}
+      <div><strong>{{ d.org_name }}</strong><div class="small muted">{{ d.org_address or '' }}</div>
+        <div class="small muted">{% if d.org_phone %}{{ d.org_phone }}{% endif %}{% if d.org_phone and d.org_email %} · {% endif %}{% if d.org_email %}{{ d.org_email }}{% endif %}</div></div></div>
+  </header>
+  <div class="letter-meta"><span>Our ref: <span class="mono">{{ d.reference }}</span></span><span>{{ longdate(d.issued) }}</span></div>
+  <p class="letter-to">{{ d.candidate_name }}{% if d.candidate_location %}
+{{ d.candidate_location }}{% endif %}</p>
+  <p class="letter-subject">OFFER OF EMPLOYMENT — {{ d.position|upper }}</p>
+  <p>Dear {{ d.candidate_first_name }},</p>
+  <p>Following your recent interview, we are pleased to offer you the position of <strong>{{ d.position }}</strong>{% if d.department %} in the {{ d.department }} department{% endif %} at {{ d.org_name }}, on the following terms:</p>
+  <table class="offer-terms">
+    <tr><th>Position</th><td>{{ d.position }}</td></tr>
+    {% if d.department %}<tr><th>Department</th><td>{{ d.department }}</td></tr>{% endif %}
+    <tr><th>Employment type</th><td>{{ d.employment_type }}</td></tr>
+    {% if d.location %}<tr><th>Place of work</th><td>{{ d.location }}</td></tr>{% endif %}
+    <tr><th>Start date</th><td>{{ longdate(d.start_date) }}</td></tr>
+    <tr><th>Basic salary</th><td><strong>{{ d.currency }} {{ money(d.salary) }}</strong> per month, before statutory deductions (PAYE income tax and SSNIT)</td></tr>
+    <tr><th>Probation</th><td>{% if d.probation_months %}{{ d.probation_months }} month{{ 's' if d.probation_months != 1 }}{% else %}None{% endif %}</td></tr>
+  </table>
+  {% if d.extra_terms %}{{ d.extra_terms|paragraphs }}{% endif %}
+  <p>This offer is subject to satisfactory references and verification of the documents you provide, including your Ghana Card. Your full terms and conditions of employment will be set out in your contract of employment.</p>
+  <p>Please confirm your acceptance by <strong>{{ longdate(d.expires_on) }}</strong>, after which this offer lapses.</p>
+  <p>We look forward to welcoming you to the team.</p>
+  <p>Yours sincerely,</p>
+  <div class="letter-sign"><div class="letter-sign-line"></div><strong>{{ d.signatory_name or '……………………' }}</strong><div>{{ d.signatory_title or '' }}</div><div>For: {{ d.org_name }}</div></div>
+</article>

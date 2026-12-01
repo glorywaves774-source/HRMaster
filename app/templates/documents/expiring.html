@@ -1,0 +1,22 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "documents/_macros.html" import due with context %}
+{% block title %}Expiry and renewals{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Expiry and renewals', None)]) }}
+<div class="page-header"><div><h1>Expiry and renewals</h1><p>Employee documents, contracts, probation reviews, policy reviews and signature requests that fall due in the next {{ days }} days — or are already overdue.</p></div>
+  <div class="page-actions">
+    <form method="get" class="inline-form"><select name="days" class="input-sm" data-autosubmit aria-label="Window">{% for d in (30, 60, 90, 180) %}<option value="{{ d }}" {% if d == days %}selected{% endif %}>Next {{ d }} days</option>{% endfor %}</select></form>
+    <form method="post" action="{{ url_for('documents.send_reminders') }}" class="inline-form">{{ post_form.csrf_token }}<button class="btn btn-primary" type="submit">{{ icon('bell', 'icon-sm') }}Send reminders now</button></form></div></div>
+<div class="alert alert-info">{{ icon('info') }}<div>Reminders go to the HR team (one summary) and to employees about their own expiring documents and unsigned requests, at most once a week per item. To send them automatically every day, schedule <code>flask documents send-reminders</code> as a daily job (see the deployment guide).</div></div>
+<section class="card">
+  {% if items %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Item</th><th>Employee</th><th>Date</th><th>Due</th></tr></thead><tbody>
+  {% for i in items %}<tr>
+    <td data-label="Item"><span class="flex gap-2 items-center">{{ icon(i.icon, 'icon-sm') }}<span><a href="{{ i.url }}"><strong>{{ i.title }}</strong></a><div class="meta">{{ i.kind }} · {{ i.what }}</div></span></span></td>
+    <td data-label="Employee">{% if i.employee %}{{ i.employee.full_name }}<div class="meta">{{ i.employee.department.name if i.employee.department else '' }}</div>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td data-label="Date">{{ i.date.strftime('%d %b %Y') }}</td>
+    <td data-label="Due">{{ due(i.days) }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('calendar-check', 'Nothing due', 'No documents, contracts, probation reviews or policy reviews fall due in this window.') }}{% endif %}
+</section>
+{% endblock %}

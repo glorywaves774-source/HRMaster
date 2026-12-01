@@ -1,0 +1,108 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% set MAX_DEPTH = 3 %}
+
+{% macro dept_card(n) -%}
+<a class="org-node" href="{{ url_for('structure.department', dept_id=n.dept.id) }}">
+  <span class="org-node-title">{{ n.dept.name }}</span>
+  {% if n.dept.head %}<span class="org-node-person">{{ emp_avatar(n.dept.head, 'avatar-sm') }}<span>{{ n.dept.head.full_name }}</span></span>
+  {% else %}<span class="org-node-meta muted">No head assigned</span>{% endif %}
+  <span class="org-node-meta">{{ n.direct }} staff{% if n.total != n.direct %} · {{ n.total }} incl. sub-units{% endif %}{% if n.establishment %} · {{ n.establishment }} post{{ 's' if n.establishment != 1 }}{% endif %}</span>
+</a>
+{%- endmacro %}
+
+{% macro dept_tree(nodes) -%}
+<ul>{% for n in nodes %}<li>{{ dept_card(n) }}{% if n.children %}{{ dept_tree(n.children) }}{% endif %}</li>{% endfor %}</ul>
+{%- endmacro %}
+
+{% macro dept_list(nodes) -%}
+<ul class="org-list">{% for n in nodes %}
+  <li>{% if n.children %}<details open><summary>{{ dept_card(n) }}</summary>{{ dept_list(n.children) }}</details>{% else %}{{ dept_card(n) }}{% endif %}</li>
+{% endfor %}</ul>
+{%- endmacro %}
+
+{% macro person_card(n) -%}
+<a class="org-node" href="{{ url_for('employees.show', employee_id=n.emp.id) }}">
+  <span class="org-node-person">{{ emp_avatar(n.emp, 'avatar-sm') }}<span><strong>{{ n.emp.full_name }}</strong></span></span>
+  <span class="org-node-meta">{{ n.emp.position.title if n.emp.position else 'No position' }}{% if n.emp.department %} · {{ n.emp.department.name }}{% endif %}</span>
+  {% if n.size %}<span class="org-node-meta">{{ n.children|length }} direct · {{ n.size }} total</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro people_tree(nodes, depth=1) -%}
+<ul>{% for n in nodes %}<li>{{ person_card(n) }}
+  {% if n.children %}
+    {% if depth < MAX_DEPTH %}{{ people_tree(n.children, depth + 1) }}
+    {% else %}<ul><li><a class="org-more" href="{{ url_for('structure.org_chart', view='people', root=n.emp.id) }}">+{{ n.size }} more in {{ n.emp.first_name }}'s team {{ icon('arrow-right', 'icon-sm') }}</a></li></ul>{% endif %}
+  {% endif %}</li>{% endfor %}</ul>
+{%- endmacro %}
+
+{% macro people_list(nodes) -%}
+<ul class="org-list">{% for n in nodes %}
+  <li>{% if n.children %}<details {% if n.size < 40 %}open{% endif %}><summary>{{ person_card(n) }}</summary>{{ people_list(n.children) }}</details>{% else %}{{ person_card(n) }}{% endif %}</li>
+{% endfor %}</ul>
+{%- endmacro %}
+
+{% block title %}Organization chart{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Organization chart', None)]) }}
+<div class="page-header no-print">
+  <div><h1>Organization chart</h1><p>{% if view == 'departments' %}Departments, heads and staffing.{% else %}Who reports to whom.{% endif %}{% if not view_all %} Showing the part of the organization you lead.{% endif %}</p></div>
+  <div class="page-actions">
+    {% set args = request.args.to_dict() %}
+    <div class="segmented" role="group" aria-label="Layout">
+      {% set _ = args.update(layout='chart') %}<a href="{{ url_for('structure.org_chart', **args) }}" {% if layout == 'chart' %}aria-current="page"{% endif %}>{{ icon('network', 'icon-sm') }}Chart</a>
+      {% set _ = args.update(layout='list') %}<a href="{{ url_for('structure.org_chart', **args) }}" {% if layout == 'list' %}aria-current="page"{% endif %}>{{ icon('list-checks', 'icon-sm') }}List</a>
+    </div>
+    <button type="button" class="btn btn-secondary" data-print>{{ icon('download', 'icon-sm') }}Print</button>
+  </div>
+</div>
+<nav class="tabs no-print">
+  {% if view_all or view == 'departments' %}<a href="{{ url_for('structure.org_chart', view='departments', layout=layout) }}" {% if view == 'departments' %}aria-current="page"{% endif %}>Departments</a>{% endif %}
+  <a href="{{ url_for('structure.org_chart', view='people', layout=layout) }}" {% if view == 'people' %}aria-current="page"{% endif %}>Reporting lines</a>
+</nav>
+
+{% if view == 'departments' %}
+  {% if roots %}
+  <section class="card org-card">
+    <div class="org-scroll">
+      {% if layout == 'chart' %}<div class="org-tree">{{ dept_tree(roots) }}</div>{% else %}{{ dept_list(roots) }}{% endif %}
+    </div>
+    {% if unassigned_count %}<p class="small muted org-foot no-print">{{ unassigned_count }} current employee(s) are not in any department. <a href="{{ url_for('employees.index', department='none') }}">Assign them</a></p>{% endif %}
+  </section>
+  {% else %}
+  <section class="card">{{ empty_state('network', 'No departments yet', 'Create departments and set parent departments to build your organization chart.', url_for('structure.new_department') if current_user.has_permission('structure.manage') else None, 'New department') }}</section>
+  {% endif %}
+
+{% else %}
+  {% if view_all and departments %}
+  <form method="get" class="table-toolbar card no-print" style="margin-bottom:var(--space-4)">
+    <input type="hidden" name="view" value="people"><input type="hidden" name="layout" value="{{ layout }}">
+    <select name="department" data-autosubmit aria-label="Department">
+      <option value="">Whole organization</option>
+      {% for d in departments %}<option value="{{ d.id }}" {% if dept == d.id|string %}selected{% endif %}>{{ d.name }} (incl. sub-units)</option>{% endfor %}
+    </select>
+    {% if focus %}<span class="small">Focused on <strong>{{ focus.full_name }}</strong>'s team</span><a class="btn btn-ghost btn-sm" href="{{ url_for('structure.org_chart', view='people', layout=layout) }}">Show everyone</a>{% endif %}
+  </form>
+  {% elif focus %}
+  <p class="no-print"><a href="{{ url_for('structure.org_chart', view='people', layout=layout) }}">{{ icon('arrow-left', 'icon-sm') }} Back to full chart</a></p>
+  {% endif %}
+  {% if leaders %}
+  <section class="card org-card">
+    <div class="org-scroll">
+      {% if layout == 'chart' %}<div class="org-tree">{{ people_tree(leaders) }}</div>{% else %}{{ people_list(leaders) }}{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  {% if unassigned %}
+  <section class="card">
+    <div class="card-header"><div><h2>No reporting line</h2><p>{{ unassigned|length }} employee(s) have no supervisor and nobody reporting to them.{% if current_user.has_permission('employees.manage') %} Use <a href="{{ url_for('employees.index') }}">bulk reassign</a> on the Employees page to set supervisors.{% endif %}</p></div></div>
+    <div class="org-chips">{% for n in unassigned %}<a class="org-chip" href="{{ url_for('employees.show', employee_id=n.emp.id) }}">{{ emp_avatar(n.emp, 'avatar-sm') }}{{ n.emp.full_name }}<span class="muted small">{{ n.emp.position.title if n.emp.position else '' }}</span></a>{% endfor %}</div>
+  </section>
+  {% endif %}
+  {% if not leaders and not unassigned %}
+  <section class="card">{{ empty_state('users', 'No reporting lines to show', "Set each employee's supervisor to build the reporting chart.") }}</section>
+  {% endif %}
+{% endif %}
+{% endblock %}

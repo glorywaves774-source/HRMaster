@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit ' ~ doc.title if doc else 'Publish a document' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Library', url_for('documents.library')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1>{% if not doc %}<p>Employees in the audience are notified. To replace the file later, add a new version — earlier versions are kept.</p>{% endif %}</div></div>
+<form method="post" class="card" style="max-width:860px" enctype="multipart/form-data" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">
+      {{ field(form.title, cls="span-2", placeholder="e.g. Leave policy") }}
+      {{ field(form.category_id) }}{{ field(form.review_date, hint="You'll see it on the expiry list when the review is due.") }}
+      {{ field(form.description, cls="span-2", rows=2, hint="One or two sentences employees see before opening it.") }}
+      {{ field(form.audience) }}
+      <div class="field"><label>Departments</label><ul class="pick-list compact">{% for ch in form.department_ids.choices %}<li><label class="checkbox"><input type="checkbox" name="department_ids" value="{{ ch.value }}" {% if ch.value in (form.department_ids.data or []) %}checked{% endif %}> {{ ch.label }}</label></li>{% else %}<li class="small muted">No departments yet.</li>{% endfor %}</ul>
+        <span class="hint">Only when “Selected departments” is chosen.</span>{% for e in form.department_ids.errors %}<span class="error" role="alert">{{ e }}</span>{% endfor %}</div>
+      {% if form.file %}{{ field(form.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", hint="PDF recommended, max 10 MB.") }}{{ field(form.effective_date) }}
+      {{ field(form.notes, cls="span-2", placeholder="e.g. First issue, approved by the board on 12 November") }}{% endif %}
+    </div>
+    <label class="checkbox">{{ form.requires_acknowledgement() }} {{ form.requires_acknowledgement.label.text }}</label>
+    <p class="small muted" style="margin:0">Acknowledgements are recorded per version: when you publish a new version, everyone is asked again.</p>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('documents.library_document', did=doc.id) if doc else url_for('documents.library') }}">Cancel</a><button class="btn btn-primary" type="submit">{{ 'Save changes' if doc else 'Publish' }}</button></div>
+</form>
+{% endblock %}

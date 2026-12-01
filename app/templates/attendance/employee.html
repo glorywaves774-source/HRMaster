@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs with context %}
+{% from "attendance/_macros.html" import state_badge with context %}
+{% block title %}Attendance · {{ employee.full_name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), (employee.full_name, None)]) }}
+<div class="page-header">
+  <div><h1>{{ employee.full_name }}</h1><p>{{ d_from.strftime('%B %Y') }} · <a href="{{ url_for('employees.show', employee_id=employee.id) }}">Employee profile</a></p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.employee_history', employee_id=employee.id, month=prev_m) }}">{{ icon('chevron-left', 'icon-sm') }}Previous</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.employee_history', employee_id=employee.id, month=next_m) }}">Next{{ icon('chevron-right', 'icon-sm') }}</a>
+  </div>
+</div>
+<section class="card">
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Date</th><th>In</th><th>Out</th><th class="num">Break</th><th class="num">Worked</th><th class="num">Late</th><th class="num">Early</th><th class="num">Overtime</th><th>Status</th>{% if can_edit %}<th class="actions"></th>{% endif %}</tr></thead>
+    <tbody>{% for d, r, st, hol in days %}<tr {% if d.weekday() >= 5 %}class="row-muted"{% endif %}>
+      <td class="cell-primary"><strong>{{ d.strftime('%a %d') }}</strong>{% if hol %} <span class="small muted">{{ hol.name }}</span>{% endif %}</td>
+      <td data-label="In" class="mono">{{ r.clock_in_at|localtime if r else '—' }}</td>
+      <td data-label="Out" class="mono">{{ r.clock_out_at|localtime if r else '—' }}</td>
+      <td data-label="Break" class="num">{{ fmt_minutes(r.break_minutes) if r and r.break_minutes else '—' }}</td>
+      <td data-label="Worked" class="num">{{ fmt_minutes(r.worked_minutes) if r and r.clock_out_at else '—' }}</td>
+      <td data-label="Late" class="num">{{ fmt_minutes(r.late_minutes) if r and r.late_minutes else '—' }}</td>
+      <td data-label="Early" class="num">{{ fmt_minutes(r.early_minutes) if r and r.early_minutes else '—' }}</td>
+      <td data-label="Overtime" class="num">{{ fmt_minutes(r.overtime_minutes) if r and r.overtime_minutes else '—' }}</td>
+      <td data-label="Status">{% if st != 'not_employed' and d <= today %}{{ state_badge(st) }}{% endif %}{% if r and r.source in ('manual', 'correction') %} <span class="small muted">{{ r.source }}</span>{% endif %}</td>
+      {% if can_edit %}<td class="actions">{% if d <= today and st != 'not_employed' %}<a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.edit_record', employee_id=employee.id, date=d.isoformat()) }}" aria-label="Edit {{ d }}">{{ icon('pencil', 'icon-sm') }}</a>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

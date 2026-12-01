@@ -1,0 +1,15 @@
+{% from "components/macros.html" import icon, badge with context %}
+{% macro due(days) -%}
+{% if days < 0 %}{{ badge(((-days) ~ ' day' ~ ('s' if days != -1 else '') ~ ' overdue'), 'danger') }}{% elif days == 0 %}{{ badge('Today', 'danger') }}{% elif days <= 14 %}{{ badge('In ' ~ days ~ ' day' ~ ('s' if days != 1 else ''), 'warning') }}{% else %}{{ badge('In ' ~ days ~ ' days', 'neutral') }}{% endif %}
+{%- endmacro %}
+{% macro sig_badge(r) -%}{{ badge(r.status_label, sig_tones[r.effective_status]) }}{%- endmacro %}
+{% macro ack_bar(st) -%}
+{% if st %}<div class="ack-bar" title="{{ st.done }} of {{ st.total }} acknowledged"><span style="--w:{{ st.pct }}%"></span></div><span class="small muted">{{ st.done }}/{{ st.total }} acknowledged</span>{% endif %}
+{%- endmacro %}
+{% macro sig_block(sig) -%}
+{% if sig %}<div class="esig-block">
+  <div class="esig-name">{{ sig.signer_name }}</div>
+  <div class="small">{{ icon('badge-check', 'icon-sm') }} Signed electronically on {{ sig.signed_at|localtime('%d %b %Y at %H:%M') }}</div>
+  <div class="small muted mono">Fingerprint {{ sig.document_sha256[:16] }}…{{ sig.document_sha256[-8:] }}</div>
+</div>{% endif %}
+{%- endmacro %}

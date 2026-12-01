@@ -1,0 +1,45 @@
+{% from "components/macros.html" import icon, badge with context %}
+{% macro status_badge(c) -%}{{ badge(c.status_label, er_status_tones[c.status]) }}{%- endmacro %}
+{% macro case_badges(c) -%}
+{{ badge(c.kind_label, 'info' if c.kind == 'grievance' else 'neutral', False) }}
+{% if c.severity %}{{ badge(c.severity_label, er_severity_tones[c.severity], False) }}{% endif %}
+{% if c.restricted %}<span class="badge badge-neutral" title="Visible only to the people on the case's access list">{{ icon('lock', 'icon-sm') }}Restricted</span>{% endif %}
+{% if c.is_suspended %}{{ badge('Suspended', 'danger') }}{% endif %}
+{%- endmacro %}
+{% macro outcome_badge(c) -%}
+{% set k = c.final_outcome or c.outcome %}{% if k %}{{ badge(c.outcome_label, er_outcome_tones[k], False) }}{% endif %}
+{%- endmacro %}
+{% macro stepper(c) -%}
+{% if c.kind == 'disciplinary' %}{% set steps = [('open', 'Reported'), ('investigation', 'Investigation'), ('query', 'Query'), ('hearing', 'Hearing'), ('decided', 'Decision'), ('closed', 'Closed')] %}
+{% else %}{% set steps = [('open', 'Raised'), ('investigation', 'Investigation'), ('hearing', 'Meeting'), ('decided', 'Decision'), ('closed', 'Closed')] %}{% endif %}
+{% set keys = steps|map(attribute=0)|list %}
+{% set cur_key = 'decided' if c.status == 'appeal' else ('closed' if c.status == 'withdrawn' else c.status) %}
+{% set cur = keys.index(cur_key) if cur_key in keys else 0 %}
+<ol class="run-steps" aria-label="Case progress">
+  {% for k, label in steps %}{% set done = loop.index0 < cur or c.status in ('closed', 'withdrawn') %}
+  <li class="{% if done %}is-done{% endif %}{% if loop.index0 == cur and c.status not in ('closed', 'withdrawn') %} is-current{% endif %}"><span class="run-step-dot">{% if done %}{{ icon('check', 'icon-sm') }}{% else %}{{ loop.index }}{% endif %}</span><span>{{ 'Appeal' if k == 'decided' and c.status == 'appeal' else ('Withdrawn' if k == 'closed' and c.status == 'withdrawn' else label) }}</span></li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+{% macro event_icon(kind) -%}
+{{ icon({'opened': 'flag', 'note': 'notebook-pen', 'evidence': 'paperclip', 'investigation': 'search', 'suspended': 'pause', 'suspension_lifted': 'play', 'query': 'mail', 'response': 'reply', 'hearing': 'calendar-days', 'hearing_held': 'users', 'decision': 'gavel', 'appeal': 'rotate-ccw', 'appeal_decision': 'gavel', 'closed': 'check-check', 'withdrawn': 'ban', 'access': 'key-round', 'acknowledged': 'check'}.get(kind, 'circle'), 'icon-sm') }}
+{%- endmacro %}
+{% macro timeline(c, events, own=False) -%}
+<ol class="case-timeline">
+  {% for e in events|reverse %}
+  <li class="ev-{{ e.kind }}">
+    <span class="ev-icon" aria-hidden="true">{{ event_icon(e.kind) }}</span>
+    <div class="ev-body">
+      <div class="ev-head"><strong>{{ e.kind_label }}</strong>
+        {% if not own and e.shared %}<span class="badge badge-info" title="The employee can see this entry">{{ icon('eye', 'icon-sm') }}Shared</span>{% endif %}
+        <span class="meta">{{ e.created_at|localtime('%d %b %Y, %H:%M') }}{% if e.author and not own %} · {{ e.author.full_name }}{% endif %}</span></div>
+      {% if e.body %}<div class="ev-text">{{ e.body|paragraphs }}</div>{% endif %}
+      {% if e.letter or e.file %}<div class="flex gap-2" style="flex-wrap:wrap;margin-top:var(--space-2)">
+        {% if e.letter %}<a class="btn btn-secondary btn-sm" href="{{ url_for('relations.letter', cid=c.id, eid=e.id) }}">{{ icon('file-text', 'icon-sm') }}{{ e.letter_label }} <span class="mono">{{ e.letter.reference }}</span></a>{% endif %}
+        {% if e.file %}<a class="btn btn-ghost btn-sm" href="{{ url_for('relations.event_file', cid=c.id, eid=e.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('paperclip', 'icon-sm') }}{{ e.file.filename or 'Attachment' }}</a>{% endif %}
+      </div>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "training/_macros.html" import session_when, seats_badge with context %}
+{% block title %}Training approvals{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Training approvals</h1><p>Requests from your team for a place on a training session.</p></div></div>
+<section class="card">
+  {% if items %}<ul class="list">{% for n in items %}{% set s = n.session %}
+    <li class="list-item approval-item">
+      <div style="flex:1;min-width:240px"><strong>{{ n.employee.full_name }}</strong> {% set bits = [n.employee.position.title if n.employee.position else None, n.employee.department.name if n.employee.department else None]|select|list %}{% if bits %}<span class="meta">· {{ bits|join(' · ') }}</span>{% endif %}
+        <div>{{ s.programme.title }} <span class="meta">· {{ session_when(s) }}{% if s.programme.cost_per_participant %} · GH₵{{ '{:,.2f}'.format(s.programme.cost_per_participant) }} per person{% endif %}</span></div>
+        {% if n.reason %}<div class="small">“{{ n.reason }}”</div>{% endif %}
+        <div class="small muted">Requested {{ n.created_at.strftime('%d %b %Y') }}</div></div>
+      {{ seats_badge(s, seats(s)) }}
+      <form method="post" action="{{ url_for('training.decide', nid=n.id, action='approve') }}" class="inline-form">{{ post_form.csrf_token }}<button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 'icon-sm') }}Approve</button></form>
+      <form method="post" action="{{ url_for('training.decide', nid=n.id, action='reject') }}" class="inline-form approval-decline">{{ post_form.csrf_token }}<input type="text" name="note" class="input-sm" required maxlength="500" placeholder="Reason for declining" aria-label="Reason for declining {{ n.employee.full_name }}"><button class="btn btn-ghost btn-sm" type="submit">Decline</button></form>
+    </li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('check-check', 'Nothing to approve', 'Training requests from people who report to you will appear here.') }}{% endif %}
+</section>
+{% endblock %}

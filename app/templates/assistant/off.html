@@ -1,0 +1,13 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}HR assistant{% endblock %}
+{% block content %}
+<section class="card" style="max-width:680px;margin:var(--space-8) auto">
+  <div class="card-body" style="text-align:center;padding:var(--space-8)">
+    <div class="stat-icon" style="margin:0 auto var(--space-4);width:56px;height:56px">{{ icon('bot') }}</div>
+    <h1 style="font-size:var(--text-2xl)">The HR assistant is turned off</h1>
+    <p class="muted">Your organization hasn't switched on the HR assistant yet.{% if current_user.has_permission('ai.manage') %} You can turn it on in the assistant settings.{% else %} Ask your administrator if you'd like to use it.{% endif %}</p>
+    {% if current_user.has_permission('ai.manage') %}<a class="btn btn-primary" href="{{ url_for('assistant.settings') }}">{{ icon('settings', 'icon-sm') }}Assistant settings</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs with context %}
+{% block title %}Payroll journal — {{ run.label }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), (run.label, url_for('payroll.run', run_id=run.id)), ('Journal', None)]) }}
+<div class="page-header"><div><h1>Payroll journal — {{ run.label }}</h1><p>{{ j.narration }} · reference <span class="mono">{{ j.reference }}</span> · dated {{ j.date.strftime('%d %b %Y') }} (pay date)</p></div>
+  <div class="page-actions">{% for k in formats %}<a class="btn {{ 'btn-primary' if k == s.journal_format else 'btn-secondary' }}" href="{{ url_for('integrations.journal_csv', rid=run.id, format=k) }}">{{ icon('download', 'icon-sm') }}{{ {'generic': 'CSV', 'xero': 'Xero', 'quickbooks': 'QuickBooks'}[k] }}</a>{% endfor %}</div></div>
+<section class="card">
+  <div class="table-wrap"><table class="table table-stack journal-table">
+    <thead><tr><th>Account</th>{% if s.split_by_department %}<th>{{ s.tracking_name }}</th>{% endif %}<th class="num">Debit (GH₵)</th><th class="num">Credit (GH₵)</th></tr></thead>
+    <tbody>{% for ln in j.lines %}
+      <tr><td data-label="Account"><span class="mono muted">{{ ln.account_code }}</span> {{ ln.account_name }}</td>
+        {% if s.split_by_department %}<td data-label="{{ s.tracking_name }}">{{ ln.department or '—' }}</td>{% endif %}
+        <td data-label="Debit" class="num">{{ '{:,.2f}'.format(ln.debit) if ln.debit else '' }}</td>
+        <td data-label="Credit" class="num">{{ '{:,.2f}'.format(ln.credit) if ln.credit else '' }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>Total {{ badge('Balanced', 'success') if j.debits == j.credits }}</th>{% if s.split_by_department %}<th></th>{% endif %}<th class="num">{{ '{:,.2f}'.format(j.debits) }}</th><th class="num">{{ '{:,.2f}'.format(j.credits) }}</th></tr></tfoot>
+  </table></div>
+  <div class="card-footer"><p class="small muted mb-0">Account codes and names come from <a href="{{ url_for('integrations.accounting_settings') }}">accounting settings</a>.</p></div>
+</section>
+{% endblock %}

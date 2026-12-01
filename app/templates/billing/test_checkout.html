@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Test checkout{% endblock %}
+{% block content %}
+<section class="card test-checkout">
+  <div class="card-header"><div><h1 class="h2">Test checkout</h1><p class="small muted">This server has no Paystack key, so this page stands in for Paystack's checkout. No money moves.</p></div></div>
+  <div class="card-body">
+    <p class="test-amount">GH₵ {{ '{:,.2f}'.format(pay.amount) }}</p>
+    <p class="small muted">Invoice {{ pay.invoice.number }} · reference {{ pay.reference }}</p>
+    <form method="post" class="stack-sm">
+      {{ form.csrf_token }}
+      <button class="btn btn-primary btn-block" name="outcome" value="card_save">{{ icon('credit-card', 'icon-sm') }}Pay with test card and save it</button>
+      <button class="btn btn-secondary btn-block" name="outcome" value="card">{{ icon('credit-card', 'icon-sm') }}Pay with test card</button>
+      <button class="btn btn-secondary btn-block" name="outcome" value="momo">{{ icon('smartphone', 'icon-sm') }}Pay with test mobile money</button>
+      <button class="btn btn-ghost btn-block" name="outcome" value="decline">Simulate a declined payment</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

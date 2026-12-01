@@ -1,0 +1,153 @@
+/* =====================================================================
+   HRMaster+ Design Tokens  (Stage 2)
+   Single source of truth for colour, type, spacing, radius, elevation
+   and motion. Components must use these variables, never raw values.
+   ===================================================================== */
+
+:root {
+  /* ---- Brand palette ------------------------------------------------ */
+  --navy-950: #050f1f;
+  --navy-900: #0b1f3a;   /* primary brand */
+  --navy-800: #13294b;
+  --navy-700: #1c3a63;
+  --navy-600: #2a4d7d;
+  --teal-600: #0d9488;
+  --teal-500: #14b8a6;   /* accent */
+  --teal-100: #ccfbf1;
+  --blue-600: #2563eb;   /* interactive */
+  --blue-500: #3b82f6;
+  --blue-100: #dbeafe;
+
+  /* ---- Neutrals ----------------------------------------------------- */
+  --gray-0:   #ffffff;
+  --gray-25:  #fbfcfd;
+  --gray-50:  #f5f7fa;
+  --gray-100: #eef1f5;
+  --gray-200: #e2e7ee;
+  --gray-300: #cbd3de;
+  --gray-400: #9aa6b5;
+  --gray-500: #6b7787;
+  --gray-600: #4b5565;
+  --gray-700: #343d4b;
+  --gray-800: #1f2631;
+  --gray-900: #121821;
+
+  /* ---- Semantic (light theme) -------------------------------------- */
+  --bg:            var(--gray-50);
+  --bg-elevated:   var(--gray-0);
+  --bg-subtle:     var(--gray-100);
+  --bg-sidebar:    var(--gray-0);
+  --bg-hover:      rgba(11, 31, 58, 0.05);
+  --bg-active:     rgba(37, 99, 235, 0.08);
+  --border:        var(--gray-200);
+  --border-strong: var(--gray-300);
+  --text:          var(--gray-900);
+  --text-muted:    var(--gray-500);
+  --text-subtle:   var(--gray-400);
+  --text-inverse:  var(--gray-0);
+  --primary:       var(--navy-900);
+  --primary-hover: var(--navy-800);
+  --accent:        var(--teal-600);
+  --link:          var(--blue-600);
+  --focus-ring:    0 0 0 3px rgba(37, 99, 235, 0.35);
+
+  /* ---- Status colours (consistent across every module) -------------- */
+  --success: #15803d;  --success-bg: #dcfce7;
+  --warning: #b45309;  --warning-bg: #fef3c7;
+  --danger:  #b91c1c;  --danger-bg:  #fee2e2;
+  --info:    #1d4ed8;  --info-bg:    #dbeafe;
+  --neutral: #475569;  --neutral-bg: #e2e8f0;
+
+  /* ---- Typography --------------------------------------------------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI",
+               Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI",
+               Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs:   0.75rem;    /* 12 */
+  --text-sm:   0.8125rem;  /* 13 */
+  --text-base: 0.9375rem;  /* 15 */
+  --text-md:   1.0625rem;  /* 17 */
+  --text-lg:   1.25rem;    /* 20 */
+  --text-xl:   1.625rem;   /* 26 */
+  --text-2xl:  2.125rem;   /* 34 */
+  --text-3xl:  3rem;       /* 48 */
+
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-semibold: 600;
+  --weight-bold:    700;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --tracking-tight: -0.02em;
+
+  /* ---- Spacing (4-pt grid) ----------------------------------------- */
+  --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
+  --space-5: 20px;  --space-6: 24px;  --space-8: 32px;  --space-10: 40px;
+  --space-12: 48px; --space-16: 64px; --space-20: 80px;
+
+  /* ---- Radius ------------------------------------------------------- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  /* ---- Elevation ---------------------------------------------------- */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(16, 24, 40, 0.10), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 20px 40px -12px rgba(16, 24, 40, 0.18);
+
+  /* ---- Motion ------------------------------------------------------- */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 320ms;
+
+  /* ---- Layout ------------------------------------------------------- */
+  --sidebar-width: 256px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 60px;
+  --content-max: 1280px;
+
+  color-scheme: light;
+}
+
+/* ---- Dark theme ------------------------------------------------------ */
+:root[data-theme="dark"] {
+  --bg:            #0a0f18;
+  --bg-elevated:   #111827;
+  --bg-subtle:     #182131;
+  --bg-sidebar:    #0d1420;
+  --bg-hover:      rgba(255, 255, 255, 0.05);
+  --bg-active:     rgba(59, 130, 246, 0.16);
+  --border:        #222c3c;
+  --border-strong: #2f3b4f;
+  --text:          #e8edf4;
+  --text-muted:    #94a3b8;
+  --text-subtle:   #64748b;
+  --primary:       #3b82f6;
+  --primary-hover: #2563eb;
+  --accent:        var(--teal-500);
+  --link:          #60a5fa;
+  --focus-ring:    0 0 0 3px rgba(96, 165, 250, 0.45);
+
+  --success: #4ade80;  --success-bg: rgba(34, 197, 94, 0.14);
+  --warning: #fbbf24;  --warning-bg: rgba(245, 158, 11, 0.14);
+  --danger:  #f87171;  --danger-bg:  rgba(239, 68, 68, 0.14);
+  --info:    #60a5fa;  --info-bg:    rgba(59, 130, 246, 0.16);
+  --neutral: #cbd5e1;  --neutral-bg: rgba(148, 163, 184, 0.14);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration: 0ms; --duration-slow: 0ms; }
+}

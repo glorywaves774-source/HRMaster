@@ -1,0 +1,158 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs, empty_state with context %}
+{% block title %}{{ app.candidate.full_name }} · {{ app.vacancy.title }}{% endblock %}
+{% block content %}
+{% set c = app.candidate %}
+{% set v = app.vacancy %}
+{% set o = app.offer %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index') if current_user.has_permission('recruitment.manage') else None), (v.title, url_for('recruitment.vacancy', vacancy_id=v.id) if manage else None), (c.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3"><span class="avatar avatar-lg">{{ c.initials }}</span>
+    <div><h1>{{ c.full_name }}</h1><p>{{ v.title }} · applied {{ app.created_at|dt }} · {{ source_labels[app.source] }}</p></div></div>
+  <div class="page-actions">{{ badge(app.stage_label, stage_tones[app.stage]) }}{% if app.rejection_reason %}<span class="small muted">{{ rejection_labels[app.rejection_reason] }}</span>{% endif %}</div>
+</div>
+<ol class="run-steps" aria-label="Recruitment stage">
+  {% set order = ['applied', 'screening', 'interview', 'offer', 'hired'] %}
+  {% set cur = order.index(app.stage) if app.stage in order else -1 %}
+  {% for s in order %}<li class="{% if cur > loop.index0 or app.stage == 'hired' %}is-done{% endif %}{% if cur == loop.index0 and app.stage != 'hired' %} is-current{% endif %}"><span class="run-step-dot">{% if cur > loop.index0 or app.stage == 'hired' %}{{ icon('check', 'icon-sm') }}{% else %}{{ loop.index }}{% endif %}</span><span>{{ stage_labels[s] }}</span></li>{% endfor %}
+</ol>
+{% if app.stage in ('rejected', 'withdrawn') %}<div class="alert alert-info">{{ icon('info') }}<p>This application is closed: {{ app.stage_label|lower }}{% if app.rejection_reason %} ({{ rejection_labels[app.rejection_reason]|lower }}){% endif %}.</p></div>{% endif %}
+
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Candidate</h2>
+        {% if app.cv_file or c.cv_file %}<div class="flex gap-2"><a class="btn btn-secondary btn-sm" href="{{ url_for('recruitment.cv', app_id=app.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}View CV</a><a class="btn btn-ghost btn-sm" href="{{ url_for('recruitment.cv', app_id=app.id) }}" aria-label="Download CV">{{ icon('download', 'icon-sm') }}</a></div>{% endif %}</div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Email</dt><dd><a href="mailto:{{ c.email }}">{{ c.email }}</a></dd>
+          <dt>Phone</dt><dd>{% if c.phone %}<a href="tel:{{ c.phone|replace(' ', '') }}">{{ c.phone }}</a>{% else %}—{% endif %}</dd>
+          <dt>Location</dt><dd>{{ c.location or '—' }}</dd>
+          {% if app.expected_salary %}<dt>Expected salary</dt><dd>{{ app.expected_salary }}</dd>{% endif %}
+          {% if app.notice_period %}<dt>Notice period</dt><dd>{{ app.notice_period }}</dd>{% endif %}
+          {% if c.consent_at %}<dt>Consent</dt><dd class="small muted">Given {{ c.consent_at|dt }}</dd>{% endif %}
+        </dl>
+        {% if app.cover_letter %}<h3 class="small muted" style="margin-top:var(--space-4)">Cover letter</h3><div class="prose">{{ app.cover_letter|paragraphs }}</div>{% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2>Interviews</h2></div>
+      {% if app.interviews %}
+      <ul class="list">{% for i in app.interviews %}
+        <li class="list-item" style="flex-wrap:wrap">
+          <span class="list-icon">{{ icon('calendar-check', 'icon-sm') }}</span>
+          <div style="flex:1;min-width:200px"><a href="{{ url_for('recruitment.interview', interview_id=i.id) }}"><strong>{{ i.title }}</strong></a>
+            <div class="meta">{{ i.scheduled_at|dt }} · {{ i.duration_minutes }} min · {{ i.mode_label }}{% if i.location %} · {{ i.location }}{% endif %}</div>
+            <div class="meta">Panel: {{ i.panel|map(attribute='full_name')|join(', ') }} · {{ i.scores|length }}/{{ i.panel|length }} scored</div></div>
+          {{ badge(i.status|capitalize, {'scheduled': 'info', 'completed': 'success', 'cancelled': 'neutral'}[i.status], False) }}
+          {% if manage and i.status == 'scheduled' %}{{ post_button(url_for('recruitment.cancel_interview', interview_id=i.id), 'Cancel', None, 'btn-ghost btn-sm', confirm='The panel will see it as cancelled.', confirm_title='Cancel interview?') }}{% endif %}
+        </li>{% endfor %}</ul>
+      {% else %}<div class="card-body small muted">No interviews yet.</div>{% endif %}
+      {% if manage and app.is_active %}
+      <details class="card-section" {% if open_form == 'interview' %}open{% endif %}>
+        <summary class="card-body btn-link">{{ icon('plus', 'icon-sm') }} Schedule an interview</summary>
+        <form method="post" class="card-body form" novalidate style="padding-top:0">
+          {{ iv_form.csrf_token }}<input type="hidden" name="which" value="interview">
+          <div class="form-grid">{{ field(iv_form.title) }}{{ field(iv_form.scheduled_at, hint="Your organization's local time.") }}{{ field(iv_form.duration_minutes, inputmode="numeric") }}{{ field(iv_form.mode) }}</div>
+          {{ field(iv_form.location, placeholder="e.g. Board room, 2nd floor — or a video link") }}
+          {{ field(iv_form.panel, size=6, hint="Hold Ctrl (Cmd on Mac) to choose several. Interviewers are notified and can score.") }}
+          <div><button class="btn btn-primary" type="submit">{{ icon('calendar-check', 'icon-sm') }}Schedule</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    {% if manage %}
+    <section class="card" id="offer">
+      <div class="card-header"><h2>Offer</h2>{% if o and o.reference %}<span class="mono small">{{ o.reference }}</span>{% endif %}</div>
+      <div class="card-body">
+      {% if not o or (o.status in ('withdrawn', 'expired') and app.is_active) %}
+        {% if o %}<p class="small muted">Previous offer {{ o.status }}.</p>{% endif %}
+        {% if app.is_active %}<a class="btn btn-primary" href="{{ url_for('recruitment.offer', app_id=app.id) }}">{{ icon('file-text', 'icon-sm') }}Prepare an offer</a>
+        {% else %}<p class="muted small">No offer.</p>{% endif %}
+      {% else %}
+        <dl class="kv">
+          <dt>Status</dt><dd>{{ badge(o.status|capitalize, offer_tones[o.status]) }}{% if o.responded_at %} <span class="small muted">{{ o.responded_at|dt }}{% if o.response_channel == 'recorded' %} (recorded by HR){% else %} (online){% endif %}</span>{% endif %}</dd>
+          <dt>Position</dt><dd>{{ o.position.title if o.position else v.title }}{% if o.department %} · {{ o.department.name }}{% endif %}</dd>
+          <dt>Basic salary</dt><dd>{{ o.currency }} {{ money(o.basic_salary) }} / month</dd>
+          <dt>Start date</dt><dd>{{ o.start_date.strftime('%d %b %Y') }}</dd>
+          <dt>Respond by</dt><dd>{{ o.expires_on.strftime('%d %b %Y') }}</dd>
+          {% if o.response_note %}<dt>Candidate's note</dt><dd>{{ o.response_note }}</dd>{% endif %}
+        </dl>
+        <div class="run-actions" style="margin-top:var(--space-4)">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('recruitment.offer_letter', offer_id=o.id) }}" target="_blank" rel="noopener">{{ icon('eye', 'icon-sm') }}{{ 'Preview letter' if o.status == 'draft' else 'Offer letter' }}</a>
+          {% if o.status == 'draft' %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('recruitment.offer', app_id=app.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+            {{ post_button(url_for('recruitment.issue_offer', offer_id=o.id), 'Issue offer', 'send', 'btn-primary btn-sm', confirm='A reference number is allocated, the letter is frozen and you get a secure link to send the candidate.', confirm_title='Issue this offer?', confirm_ok='Issue') }}
+          {% elif o.status == 'issued' %}
+            {{ post_button(url_for('recruitment.offer_link', offer_id=o.id), 'New response link', 'link', 'btn-secondary btn-sm', confirm='The previous link will stop working.', confirm_title='Create a new link?') }}
+            {{ post_button(url_for('recruitment.record_response', offer_id=o.id, outcome='accepted'), 'Record acceptance', 'check', 'btn-secondary btn-sm', confirm='Use this if the candidate accepted in writing or by phone.', confirm_title='Record that the candidate accepted?') }}
+            {{ post_button(url_for('recruitment.record_response', offer_id=o.id, outcome='declined'), 'Record decline', None, 'btn-ghost btn-sm', confirm='The application will be closed as withdrawn.', confirm_title='Record that the candidate declined?') }}
+          {% elif o.status == 'accepted' and not o.employee_id %}
+            {% if current_user.has_permission('employees.manage') %}
+            {{ post_button(url_for('recruitment.hire', offer_id=o.id), 'Hire: create employee record', 'user-plus', 'btn-primary', confirm='An employee record is created from the offer (name, contact, position, department, start date, salary, probation) and the CV is filed. You then add Ghana Card, SSNIT and bank details.', confirm_title='Create the employee record?', confirm_ok='Create employee') }}
+            {% else %}<span class="small muted">Someone who can register employees must complete the hire.</span>{% endif %}
+          {% elif o.employee_id %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('employees.show', employee_id=o.employee_id) }}">{{ icon('user', 'icon-sm') }}Open employee record</a>
+          {% endif %}
+          {% if o.status in ('draft', 'issued', 'accepted') and not o.employee_id %}
+          <details class="inline-form"><summary class="btn btn-ghost btn-sm">Withdraw</summary>
+            <form method="post" action="{{ url_for('recruitment.withdraw_offer', offer_id=o.id) }}" class="form" data-confirm="The candidate's link stops working." data-confirm-title="Withdraw the offer?">{{ post_form.csrf_token }}
+              <div class="field"><label for="w-reason">Reason</label><input id="w-reason" name="reason" maxlength="300" required></div>
+              <button class="btn btn-danger-soft btn-sm" type="submit">Withdraw offer</button></form></details>
+          {% endif %}
+        </div>
+      {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-header"><h2>Timeline</h2></div>
+      <form method="post" class="card-body form" novalidate>
+        {{ note_form.csrf_token }}<input type="hidden" name="which" value="note">
+        {{ field(note_form.note, rows=2, label="Add a note", placeholder="e.g. Called to confirm availability") }}
+        <div><button class="btn btn-secondary btn-sm" type="submit">Add note</button></div>
+      </form>
+      <ol class="timeline">{% for e in app.events %}
+        <li><span class="timeline-dot {% if e.kind == 'stage' %}is-stage{% endif %}"></span>
+          <div><p class="small">{% if e.kind == 'stage' %}<strong>{{ stage_labels.get(e.from_stage, 'New') if e.from_stage else 'New' }} → {{ stage_labels[e.to_stage] }}</strong>{% elif e.kind == 'note' %}<strong>Note</strong>{% else %}<strong>{{ e.kind|capitalize }}</strong>{% endif %}
+            <span class="muted">· {{ e.actor.full_name if e.actor else ('Candidate' if e.kind in ('applied', 'offer') else 'System') }} · {{ e.created_at|dt }}</span></p>
+            {% if e.note %}<p class="small" style="margin:2px 0 0;white-space:pre-line">{{ e.note }}</p>{% endif %}</div></li>
+      {% endfor %}</ol>
+    </section>
+  </div>
+
+  <aside>
+    {% if manage and app.stage != 'hired' %}
+    <section class="card">
+      <div class="card-header"><h3>Move candidate</h3></div>
+      <form method="post" class="card-body form" novalidate>
+        {{ stage_form.csrf_token }}<input type="hidden" name="which" value="stage">
+        {{ field(stage_form.stage) }}
+        {{ field(stage_form.reason, hint="Required when moving to “Not successful”.") }}
+        {{ field(stage_form.note, rows=2) }}
+        <div><button class="btn btn-primary" type="submit">Move</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('star', 'icon-sm') }} Interview scores</h3></div>
+      <div class="card-body">
+        {% if summary %}
+        <p class="ess-big">{{ summary.average }} <span class="small muted">/ 5 from {{ summary.count }} score{{ 's' if summary.count != 1 }}</span></p>
+        <div class="rec-row">{% for k, n in summary.recommendations.items() %}{% if n %}{{ badge(recommendation_labels[k] ~ ' × ' ~ n, {'strong_yes': 'success', 'yes': 'success', 'no': 'warning', 'strong_no': 'danger'}[k], False) }}{% endif %}{% endfor %}</div>
+        <ul class="crit-bars">{% for crit, val in summary.criteria.items() %}<li><span>{{ crit }}</span><span class="crit-bar"><span style="--w:{{ (val / 5 * 100)|round|int }}%"></span></span><strong>{{ val }}</strong></li>{% endfor %}</ul>
+        {% else %}<p class="small muted">No scores yet. Interviewers score after the interview.</p>{% endif %}
+      </div>
+    </section>
+    {% if others %}
+    <section class="card">
+      <div class="card-header"><h3>Other applications</h3></div>
+      <ul class="list">{% for a in others %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('recruitment.application', app_id=a.id) }}">{{ a.vacancy.title }}</a>{{ badge(a.stage_label, stage_tones[a.stage], False) }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}HR requests{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>HR requests</h1><p>Requests, profile changes and documents sent by employees through self-service.</p></div></div>
+<nav class="tabs" aria-label="Request types">
+  <a href="{{ url_for('hrdesk.index', tab='requests') }}" {% if tab == 'requests' %}aria-current="page"{% endif %}>Requests{% if counts.requests %} <span class="badge badge-warning">{{ counts.requests }}</span>{% endif %}</a>
+  <a href="{{ url_for('hrdesk.index', tab='profile') }}" {% if tab == 'profile' %}aria-current="page"{% endif %}>Profile changes{% if counts.profile %} <span class="badge badge-warning">{{ counts.profile }}</span>{% endif %}</a>
+  <a href="{{ url_for('hrdesk.index', tab='documents') }}" {% if tab == 'documents' %}aria-current="page"{% endif %}>Documents{% if counts.documents %} <span class="badge badge-warning">{{ counts.documents }}</span>{% endif %}</a>
+  <a href="{{ url_for('hrdesk.index', tab='history') }}" {% if tab == 'history' %}aria-current="page"{% endif %}>History</a>
+</nav>
+<section class="card">
+{% if tab == 'requests' %}
+  {% if items %}<div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Request</th><th>Received</th><th class="actions"></th></tr></thead>
+    <tbody>{% for r in items %}<tr>
+      <td class="cell-primary"><div class="flex items-center gap-3">{{ emp_avatar(r.employee, 'avatar-sm') }}<div><strong>{{ r.employee.full_name }}</strong><div class="small muted">{{ r.employee.employee_number }}</div></div></div></td>
+      <td data-label="Request">{{ icon(request_kinds[r.kind][1], 'icon-sm') }} {{ r.title }}{% if r.purpose %}<div class="small muted">{{ r.purpose }}</div>{% endif %}</td>
+      <td data-label="Received" class="nowrap">{{ r.created_at|dt }}</td>
+      <td class="actions"><a class="btn btn-primary btn-sm" href="{{ url_for('hrdesk.hr_request', req_id=r.id) }}">Open</a></td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('inbox', 'No open requests', 'Letter requests and questions from employees will appear here.') }}{% endif %}
+{% elif tab == 'profile' %}
+  {% if items %}<div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Change</th><th>Received</th><th class="actions"></th></tr></thead>
+    <tbody>{% for r in items %}<tr>
+      <td class="cell-primary"><div class="flex items-center gap-3">{{ emp_avatar(r.employee, 'avatar-sm') }}<div><strong>{{ r.employee.full_name }}</strong><div class="small muted">{{ r.employee.employee_number }}</div></div></div></td>
+      <td data-label="Change">{{ r.section_label }} {% if r.needs_sensitive %}{{ badge('Restricted', 'danger', False) }}{% endif %}<div class="small muted">{% for f in r.changes %}{{ field_labels[f] }}{% if not loop.last %}, {% endif %}{% endfor %}</div></td>
+      <td data-label="Received" class="nowrap">{{ r.created_at|dt }}</td>
+      <td class="actions"><a class="btn btn-primary btn-sm" href="{{ url_for('hrdesk.profile_change', req_id=r.id) }}">Review</a></td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('user-pen', 'No profile changes waiting', 'When employees update their contact, address or bank details, the changes come here for approval.') }}{% endif %}
+{% elif tab == 'documents' %}
+  {% if items %}<ul class="list">{% for d in items %}
+    <li class="list-item" style="flex-wrap:wrap;gap:var(--space-3)">{{ emp_avatar(d.employee, 'avatar-sm') }}
+      <div style="flex:1;min-width:200px"><a href="{{ url_for('hrdesk.document', doc_id=d.id, inline=1) }}" target="_blank" rel="noopener"><strong>{{ d.title }}</strong></a>
+        <div class="meta">{{ d.employee.full_name }} · {{ d.category_label }} · {{ d.created_at|dt }} · {{ (d.file.size_bytes / 1024)|round|int }} KB</div></div>
+      <form method="post" action="{{ url_for('hrdesk.review_document', doc_id=d.id, action='approve') }}">{{ note_form.csrf_token }}<button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 'icon-sm') }}Accept</button></form>
+      <details class="inline-form"><summary class="btn btn-ghost btn-sm">Return</summary>
+        <form method="post" action="{{ url_for('hrdesk.review_document', doc_id=d.id, action='reject') }}" class="form" style="margin-top:var(--space-2)">{{ note_form.csrf_token }}
+          <div class="field"><label for="note-{{ d.id }}">Reason</label><input id="note-{{ d.id }}" name="note" maxlength="500" required placeholder="e.g. The scan is unreadable"></div>
+          <button class="btn btn-secondary btn-sm" type="submit">Return to employee</button></form></details>
+    </li>{% endfor %}</ul>
+  {% else %}{{ empty_state('file-up', 'No documents to review', 'Certificates and IDs employees upload come here before they are filed.') }}{% endif %}
+{% else %}
+  <div class="card-header"><h2>Completed requests</h2></div>
+  {% if reqs %}<ul class="list">{% for r in reqs %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('hrdesk.hr_request', req_id=r.id) }}"><strong>{{ r.title }}</strong></a> · {{ r.employee.full_name }}<div class="meta">{{ r.updated_at|dt }}{% if r.reference %} · <span class="mono">{{ r.reference }}</span>{% endif %}{% if r.handled_by %} · {{ r.handled_by.full_name }}{% endif %}</div></span>{{ badge(req_labels[r.status], req_tones[r.status], False) }}</li>{% endfor %}</ul>
+  {% else %}<div class="card-body muted">Nothing yet.</div>{% endif %}
+  <div class="card-header card-section"><h2>Profile changes</h2></div>
+  {% if profs %}<ul class="list">{% for r in profs %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('hrdesk.profile_change', req_id=r.id) }}"><strong>{{ r.section_label }}</strong></a> · {{ r.employee.full_name }}<div class="meta">{{ r.updated_at|dt }}{% if r.decided_by %} · {{ r.decided_by.full_name }}{% endif %}</div></span>{{ badge(req_labels[r.status], req_tones[r.status], False) }}</li>{% endfor %}</ul>
+  {% else %}<div class="card-body muted">Nothing yet.</div>{% endif %}
+{% endif %}
+</section>
+{% endblock %}

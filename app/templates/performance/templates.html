@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Appraisal templates{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Appraisal cycles', url_for('performance.cycles')), ('Templates', None)]) }}
+<div class="page-header"><div><h1>Appraisal templates</h1><p>What is rated, how it is weighted and who reviews.</p></div>
+  <div class="page-actions">{{ post_button(url_for('performance.load_template'), 'Add standard template', 'layers', 'btn-secondary') }}<a class="btn btn-primary" href="{{ url_for('performance.new_template') }}">{{ icon('plus') }}New template</a></div></div>
+<section class="card">
+  {% if templates %}<ul class="list">{% for t in templates %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:240px"><a href="{{ url_for('performance.edit_template', tid=t.id) }}"><strong>{{ t.name }}</strong></a>
+      <div class="meta">Objectives {{ t.objectives_weight }}% · competencies {{ t.competencies_weight }}% ({{ (t.competencies or [])|length }}) · {{ 'self-assessment' if t.self_assessment else 'no self-assessment' }} · {{ 'department head review' if t.second_review else 'line manager only' }}</div>
+      {% if t.description %}<div class="small muted">{{ t.description }}</div>{% endif %}</div></li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('layers', 'No templates yet', 'Add the standard template (objectives 60%, eight competencies 40%) or create your own.') }}{% endif %}
+</section>
+{% endblock %}

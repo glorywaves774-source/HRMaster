@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs with context %}
+{% block title %}Training costs {{ year }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Training', url_for('training.index')), ('Cost report', None)]) }}
+<div class="page-header"><div><h1>Training costs {{ year }}</h1><p>Completed sessions ending in {{ year }}: per-person costs of those who attended, plus each session's own costs.</p></div>
+  <div class="page-actions"><form method="get" class="inline-form"><select name="year" class="input-sm" data-autosubmit aria-label="Year">{% for y in range(year + 1, year - 5, -1) %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></form>
+    <a class="btn btn-secondary" href="{{ url_for('training.report_csv', year=year) }}">{{ icon('download', 'icon-sm') }}CSV</a></div></div>
+<div class="grid grid-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Total spend</span><span class="stat-icon teal">{{ icon('wallet') }}</span></div><div class="stat-value">GH₵{{ '{:,.2f}'.format(r.total) }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Sessions</span><span class="stat-icon">{{ icon('calendar-check') }}</span></div><div class="stat-value">{{ r.sessions }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Participants</span><span class="stat-icon">{{ icon('users') }}</span></div><div class="stat-value">{{ r.participants }}</div><div class="stat-meta">{% if r.participants %}GH₵{{ '{:,.2f}'.format(r.total / r.participants) }} each{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Training hours</span><span class="stat-icon">{{ icon('clock') }}</span></div><div class="stat-value">{{ r.hours|round(1) }}</div><div class="stat-meta">person-hours</div></div>
+</div>
+{% if r.sessions %}
+<div class="grid grid-2">
+<section class="card"><div class="card-header"><h2>By programme</h2></div><div class="table-wrap"><table class="table table-stack"><thead><tr><th>Programme</th><th class="num">Sessions</th><th class="num">People</th><th class="num">Cost</th></tr></thead><tbody>
+  {% for name, x in r.by_programme %}<tr><td data-label="Programme">{{ name }}</td><td data-label="Sessions" class="num">{{ x.sessions }}</td><td data-label="People" class="num">{{ x.participants }}</td><td data-label="Cost" class="num">{{ '{:,.2f}'.format(x.cost) }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="card"><div class="card-header"><h2>By department</h2></div>
+  {% set maxc = (r.by_department|map(attribute='1.cost')|max) if r.by_department else 0 %}
+  <div class="card-body"><ul class="dist dist-money">{% for name, x in r.by_department %}<li><span>{{ name }} <span class="meta">· {{ x.participants }}</span></span><span class="crit-bar"><span class="r4" style="--w:{{ ((x.cost / maxc * 100)|round|int) if maxc else 0 }}%"></span></span><strong>{{ '{:,.0f}'.format(x.cost) }}</strong></li>{% endfor %}</ul>
+  <p class="small muted" style="margin:var(--space-3) 0 0">Department cost includes each attendee's share of session costs.</p></div></section>
+</div>
+{% else %}<section class="card">{{ empty_state('chart-column', 'No completed training in ' ~ year, 'Costs appear here once sessions are completed.') }}</section>{% endif %}
+{% endblock %}

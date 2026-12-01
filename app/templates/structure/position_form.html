@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}{{ 'Edit position' if position else 'New position' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Positions', url_for('structure.positions')), (position.title if position else 'New position', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit ' ~ position.title if position else 'New position' }}</h1></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.title, required=True, placeholder="e.g. Senior Accountant") }}{{ field(form.department_id) }}{{ field(form.grade_id, hint="Manage the list under Job grades.") }}{{ field(form.establishment, hint="How many people this post is approved for. Leave blank if not tracked.", inputmode="numeric") }}</div>
+    {{ field(form.description, rows=4) }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('structure.positions') }}">Cancel</a><button class="btn btn-primary" type="submit">Save position</button></div>
+</form>
+{% endblock %}

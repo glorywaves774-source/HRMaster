@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button with context %}
+{% from "training/_macros.html" import session_when, seats_badge with context %}
+{% block title %}Training calendar{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Training calendar</h1><p>Upcoming sessions. Request a place on any session marked open — your line manager approves it.</p></div>
+  {% if current_user.has_permission('training.manage') %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('training.new_session') }}">{{ icon('plus') }}Schedule a session</a></div>{% endif %}</div>
+{% if dev %}<div class="alert alert-info">{{ icon('target') }}<div>Choose a session for <strong>{{ dev.appraisal.employee.full_name }}</strong> — development need: {{ dev.need }}. The plan action is marked done when they complete it.</div></div>{% endif %}
+{% for month, sessions in months.items() %}
+<section class="card"><div class="card-header"><h2>{{ month.strftime('%B %Y') }}</h2>{{ badge(sessions|length ~ ' session' ~ ('s' if sessions|length != 1 else ''), 'neutral', False) }}</div>
+  <ul class="list">{% for s in sessions %}{% set p = s.programme %}{% set n = mine.get(s.id) %}
+    <li class="list-item cal-item">
+      <div class="cal-date" aria-hidden="true"><span>{{ s.start_date.strftime('%d') }}</span><small>{{ s.start_date.strftime('%a') }}</small></div>
+      <div style="flex:1;min-width:220px">
+        {% if current_user.has_permission('training.manage') %}<a href="{{ url_for('training.session', sid=s.id, development_action_id=dev.id) if dev else url_for('training.session', sid=s.id) }}"><strong>{{ p.title }}</strong></a>{% else %}<strong>{{ p.title }}</strong>{% endif %}
+        {% if p.mandatory %}{{ badge('Mandatory', 'danger', False) }}{% endif %}
+        <div class="meta">{{ session_when(s) }} · {{ p.category_label }} · {{ p.delivery_label }}{% if p.duration_hours %} · {{ p.duration_hours|round(1) }} h{% endif %}{% if s.venue %} · {{ s.venue }}{% endif %}{% if s.trainer %} · {{ s.trainer }}{% endif %}</div>
+        {% if p.description %}<div class="small muted clamp-2">{{ p.description }}</div>{% endif %}
+      </div>
+      <div class="flex gap-2 items-center" style="flex-wrap:wrap">
+        {{ seats_badge(s, seats(s)) }}
+        {% if n and n.status in ('pending', 'approved', 'waitlisted', 'completed') %}{{ badge('You: ' ~ n.status_label, nom_tones[n.status]) }}
+        {% elif s.open_for_requests and current_user.has_permission('training.self') %}{{ post_button(url_for('training.request_place', sid=s.id), 'Request a place', 'send', 'btn-secondary btn-sm') }}
+        {% elif not s.open_for_requests %}<span class="small muted">By nomination</span>{% endif %}
+      </div>
+    </li>
+  {% endfor %}</ul></section>
+{% else %}
+<section class="card">{{ empty_state('calendar-days', 'No sessions scheduled', 'Sessions HR schedules will appear here.') }}</section>
+{% endfor %}
+{% endblock %}

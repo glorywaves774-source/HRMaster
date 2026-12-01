@@ -1,0 +1,32 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, field with context %}
+{% from "training/_macros.html" import cert_badge with context %}
+{% block title %}Certificates{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Certificates</h1><p>Licences and certifications held by current employees. Holders and HR are reminded 60 days before expiry.</p></div></div>
+<nav class="tabs" aria-label="Filter certificates">
+  {% for k, l in [('all', 'All'), ('expiring', 'Expiring or expired'), ('unverified', 'To verify')] %}<a class="tab" href="{{ url_for('training.certificates', show=k) }}" {% if show == k %}aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}
+</nav>
+<div class="grid grid-main-aside">
+<section class="card">
+  {% if items %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Employee</th><th>Certificate</th><th>Issued</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for c in items %}<tr>
+    <td data-label="Employee"><a href="{{ url_for('employees.show', employee_id=c.employee_id) }}"><strong>{{ c.employee.full_name }}</strong></a></td>
+    <td data-label="Certificate">{{ c.name }}<div class="meta">{{ c.issuer or '' }}{% if c.number %} · No. {{ c.number }}{% endif %}</div></td>
+    <td data-label="Issued">{{ c.issued_on.strftime('%d %b %Y') }}</td>
+    <td data-label="Status">{{ cert_badge(c) }}</td>
+    <td class="row-actions">{% if c.file %}<a class="btn btn-ghost btn-sm" href="{{ url_for('training.certificate_file', cid=c.id, inline=1) }}" target="_blank" rel="noopener" aria-label="View file for {{ c.name }}">{{ icon('eye', 'icon-sm') }}</a>{% endif %}
+      {% if not c.verified %}{{ post_button(url_for('training.verify', cid=c.id), 'Verify', 'badge-check', 'btn-secondary btn-sm', aria_label='Verify ' ~ c.name ~ ' for ' ~ c.employee.full_name) }}{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('badge-check', 'No certificates here', 'Certificates are issued when training is completed, or added by HR and employees.') }}{% endif %}
+</section>
+<section class="card"><div class="card-header"><h3>Record a certificate</h3></div>
+  <form method="post" enctype="multipart/form-data" class="card-body form" novalidate>
+    {{ form.csrf_token }}
+    {{ field(form.employee_id) }}{{ field(form.name, placeholder="e.g. Defensive driving") }}{{ field(form.issuer) }}{{ field(form.number) }}
+    {{ field(form.issued_on) }}{{ field(form.expires_on, hint="Blank if it doesn't expire.") }}
+    {{ field(form.file, hint="PDF or image, max 10 MB.", accept=".pdf,.png,.jpg,.jpeg,.webp") }}
+    <div><button class="btn btn-primary" type="submit">Save certificate</button></div>
+  </form></section>
+</div>
+{% endblock %}

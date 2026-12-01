@@ -1,0 +1,83 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, pagination, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_status, emp_avatar with context %}
+{% block title %}Employees{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Employees', None)]) }}
+<div class="page-header">
+  <div><h1>Employees</h1><p>{% if current_user.has_permission('employees.view_all') %}Everyone employed by {{ current_user.organization.name }}.{% else %}Your team and the departments you lead.{% endif %}</p></div>
+  <div class="page-actions">
+    {% if current_user.has_permission('employees.export') %}
+    {% set export_args = request.args.to_dict() %}{% set _ = export_args.update(format='csv') %}{% set _ = export_args.pop('page', None) %}
+    <a class="btn btn-secondary" href="{{ url_for('employees.index', **export_args) }}">{{ icon('download') }}Export CSV</a>
+    {% endif %}
+    {% if current_user.has_permission('employees.manage') %}<a class="btn btn-primary" href="{{ url_for('employees.create') }}">{{ icon('user-plus') }}Add employee</a>{% endif %}
+  </div>
+</div>
+<section class="card">
+  <form class="table-toolbar" method="get" role="search">
+    <div class="search">{{ icon('search', 'icon-sm') }}<input type="search" name="q" value="{{ q }}" placeholder="Name, number, email or phone" aria-label="Search employees"></div>
+    <select name="department" data-autosubmit aria-label="Department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.id }}" {% if dept == d.id|string %}selected{% endif %}>{{ d.name }}{% if d.status == 'closed' %} (closed){% endif %}</option>{% endfor %}
+      <option value="none" {% if dept == 'none' %}selected{% endif %}>No department</option>
+    </select>
+    <select name="status" data-autosubmit aria-label="Status">
+      <option value="current" {% if status == 'current' %}selected{% endif %}>Current staff</option>
+      <option value="former" {% if status == 'former' %}selected{% endif %}>Former staff</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Everyone</option>
+      {% for k, v in statuses %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    <select name="type" data-autosubmit aria-label="Employment type">
+      <option value="">All types</option>
+      {% for k, v in types %}<option value="{{ k }}" {% if etype == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    <select name="sort" data-autosubmit aria-label="Sort by">
+      {% for k, v in [('name', 'Sort: Name'), ('number', 'Sort: Employee no.'), ('hired', 'Sort: Newest hires'), ('department', 'Sort: Department')] %}
+      <option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    {% if q or dept or status != 'current' or etype or sort != 'name' %}<a class="btn btn-ghost btn-sm" href="{{ url_for('employees.index') }}">Clear</a>{% endif %}
+  </form>
+  {% if page.items %}
+  {% if bulk_form %}
+  <form id="bulk-form" method="post" action="{{ url_for('employees.allocate') }}" class="bulk-bar" data-bulk-bar hidden
+        data-confirm="The selected employees will be reassigned. Each change is recorded in their employment history." data-confirm-title="Reassign staff?" data-confirm-ok="Reassign">
+    {{ bulk_form.csrf_token }}
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <strong><span data-bulk-count>0</span> selected</strong>
+    {{ bulk_form.department_id(**{"aria-label": "Move to department"}) }}
+    {{ bulk_form.supervisor_id(**{"aria-label": "Set supervisor"}) }}
+    {{ bulk_form.effective_date(**{"aria-label": "Effective date"}) }}
+    <button type="submit" class="btn btn-primary btn-sm">{{ icon('arrow-right', 'icon-sm') }}Reassign</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-bulk-clear>Clear</button>
+  </form>
+  {% endif %}
+  <div class="table-wrap">
+    <table class="table table-stack">
+      <thead><tr>{% if bulk_form %}<th class="col-check"><input type="checkbox" data-bulk-all aria-label="Select all on this page"></th>{% endif %}<th>Employee</th><th>Number</th><th>Department</th><th>Position</th><th>Type</th><th>Status</th><th>Hired</th></tr></thead>
+      <tbody>
+      {% for e in page.items %}
+        <tr>
+          {% if bulk_form %}<td class="col-check">{% if e.is_current %}<input type="checkbox" name="employee_ids" value="{{ e.id }}" form="bulk-form" data-bulk-item aria-label="Select {{ e.full_name }}">{% endif %}</td>{% endif %}
+          <td class="cell-primary"><a class="cell-user" href="{{ url_for('employees.show', employee_id=e.id) }}" style="color:inherit;text-decoration:none">{{ emp_avatar(e) }}<div><div><strong>{{ e.full_name }}</strong></div><div class="meta">{{ e.email or e.phone or '' }}</div></div></a></td>
+          <td data-label="Number" class="mono small">{{ e.employee_number }}</td>
+          <td data-label="Department">{{ e.department.name if e.department else '—' }}</td>
+          <td data-label="Position">{{ e.position.title if e.position else '—' }}</td>
+          <td data-label="Type" class="small">{{ e.label('employment_type') }}</td>
+          <td data-label="Status">{{ emp_status(e) }}</td>
+          <td data-label="Hired" class="small muted">{{ e.hire_date|date }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'employees.index') }}
+  {% elif q or dept or etype or status != 'current' %}
+    {{ empty_state('search', 'No employees match', 'Try a different search or clear the filters.') }}
+  {% elif current_user.has_permission('employees.manage') %}
+    {{ empty_state('users', 'Add your first employee', 'Register staff with their personal details, employment information and documents. Each person gets an employee number automatically.', url_for('employees.create'), 'Add employee') }}
+  {% else %}
+    {{ empty_state('users', 'No employees to show', 'Employees you supervise or whose department you lead will appear here.') }}
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs with context %}
+{% block title %}Connect {{ device.name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Time clocks', url_for('attendance.devices')), (device.name, None)]) }}
+<section class="card" style="max-width:760px">
+  <div class="card-body form">
+    <div class="stat-icon teal">{{ icon('fingerprint') }}</div>
+    <h1>{{ 'New token for ' if rotated else 'Connect ' }}{{ device.name }}</h1>
+    {% if device.vendor == 'zkteco_adms' %}
+      <p class="muted mb-0">On the terminal, open <strong>Comm. → Cloud Server Setting</strong> (or <strong>ADMS</strong>) and enter:</p>
+      <dl class="kv"><dt>Server address</dt><dd class="mono">{{ base_url.split('://', 1)[1] }}</dd><dt>Server port</dt><dd class="mono">{{ '443 (HTTPS on)' if base_url.startswith('https') else '80' }}</dd><dt>Serial number</dt><dd class="mono">{{ device.serial_number }}</dd></dl>
+      <div class="alert alert-info mb-0">{{ icon('info') }}<p>The device will call <span class="mono">{{ base_url }}/iclock/cdata?SN={{ device.serial_number }}</span>. ADMS support follows ZKTeco's published push protocol; firmware differs between models, so <strong>test with one device and check the punches on the Time clocks page before rolling out</strong>.</p></div>
+    {% elif device.vendor == 'api' %}
+      <div class="alert alert-warning mb-0">{{ icon('triangle-alert') }}<p><strong>Copy this token now.</strong> It is shown only once and stored only as a hash.</p></div>
+      <div class="copy-field"><input id="device-token" type="text" readonly value="{{ token }}" aria-label="Device token"><button type="button" class="btn btn-secondary" data-copy="#device-token">{{ icon('copy', 'icon-sm') }}Copy</button></div>
+      <p class="small muted mb-0">Send punches from the device, vendor cloud or a small forwarder:</p>
+      <pre class="code-block">POST {{ base_url }}/api/v1/attendance/punches
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{"punches": [
+  {"user_id": "12", "timestamp": "2026-11-23T07:58:00", "direction": "in"},
+  {"user_id": "12", "timestamp": "2026-11-23T17:05:00", "direction": "out"}
+]}</pre>
+      <p class="small muted mb-0"><span class="mono">user_id</span> is the employee's time-clock ID. Timestamps without a zone are read in your organization's time zone. Duplicates are ignored, so resending is safe. Maximum 5,000 punches per request.</p>
+    {% else %}
+      <p class="muted mb-0">This device is registered for file imports. Export the attendance log from the device software as CSV and upload it on the Time clocks page.</p>
+    {% endif %}
+  </div>
+  <div class="card-footer"><a class="btn btn-primary" href="{{ url_for('attendance.devices') }}">Done</a></div>
+</section>
+{% endblock %}

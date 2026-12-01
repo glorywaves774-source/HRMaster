@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs with context %}
+{% block title %}Attendance reports{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), ('Reports', None)]) }}
+<div class="page-header">
+  <div><h1>Attendance report</h1><p>{{ d_from.strftime('%d %b %Y') }} – {{ d_to.strftime('%d %b %Y') }}. Absences count scheduled workdays with no clock-in and no approved leave.</p></div>
+  <div class="page-actions">{% set a = request.args.to_dict() %}{% set _ = a.update(format='csv') %}<a class="btn btn-secondary" href="{{ url_for('attendance.reports', **a) }}">{{ icon('download') }}Export CSV</a></div>
+</div>
+<div class="grid grid-4 mb-4">
+  <div class="card stat-card"><span class="stat-label">Attendance rate</span><div class="stat-value">{{ totals.rate if totals.rate is not none else '—' }}{% if totals.rate is not none %}%{% endif %}</div><span class="stat-meta">{{ totals.present }} of {{ totals.scheduled }} scheduled days</span></div>
+  <div class="card stat-card"><span class="stat-label">Late arrivals</span><div class="stat-value">{{ totals.late }}</div><span class="stat-meta">{{ fmt_minutes(totals.late_minutes) }} in total</span></div>
+  <div class="card stat-card"><span class="stat-label">Absences</span><div class="stat-value">{{ totals.absent }}</div><span class="stat-meta">{{ totals.incomplete }} missing clock-outs</span></div>
+  <div class="card stat-card"><span class="stat-label">Overtime</span><div class="stat-value">{{ (totals.overtime_minutes / 60)|round(1) }}h</div><span class="stat-meta">{{ (totals.worked_minutes / 60)|round(0)|int }}h worked in total</span></div>
+</div>
+<section class="card">
+  <form class="table-toolbar" method="get">
+    <label class="small muted" for="from">From</label><input id="from" type="date" name="from" value="{{ d_from.isoformat() }}" style="width:auto">
+    <label class="small muted" for="to">To</label><input id="to" type="date" name="to" value="{{ d_to.isoformat() }}" style="width:auto">
+    {% if departments %}<select name="department" aria-label="Department"><option value="">All departments</option>{% for x in departments %}<option value="{{ x.id }}" {% if dept == x.id|string %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn btn-secondary btn-sm" type="submit">Apply</button>
+  </form>
+  {% if rows %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th class="num">Scheduled</th><th class="num">Present</th><th class="num">Rate</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Leave</th><th class="num">Early</th><th class="num">Worked</th><th class="num">Overtime</th></tr></thead>
+    <tbody>{% for r in rows %}{% set e = r.employee %}<tr>
+      <td class="cell-primary"><a href="{{ url_for('attendance.employee_history', employee_id=e.id, month=d_from.strftime('%Y-%m')) }}"><strong>{{ e.full_name }}</strong></a><div class="small muted">{{ e.employee_number }}{% if e.department %} · {{ e.department.name }}{% endif %}</div></td>
+      <td data-label="Scheduled" class="num">{{ r.scheduled }}</td>
+      <td data-label="Present" class="num">{{ r.present }}{% if r.rest_day_work %} <span class="small muted">+{{ r.rest_day_work }}</span>{% endif %}</td>
+      <td data-label="Rate" class="num">{{ r.rate ~ '%' if r.rate is not none else '—' }}</td>
+      <td data-label="Late" class="num">{{ r.late }}{% if r.late_minutes %} <span class="small muted">({{ fmt_minutes(r.late_minutes) }})</span>{% endif %}</td>
+      <td data-label="Absent" class="num">{% if r.absent %}<strong style="color:var(--danger)">{{ r.absent }}</strong>{% else %}0{% endif %}</td>
+      <td data-label="Leave" class="num">{{ r.leave }}{% if r.unpaid_leave %} <span class="small muted">({{ r.unpaid_leave }} unpaid)</span>{% endif %}</td>
+      <td data-label="Early" class="num">{{ r.early }}</td>
+      <td data-label="Worked" class="num">{{ fmt_minutes(r.worked_minutes) }}</td>
+      <td data-label="Overtime" class="num">{{ fmt_minutes(r.overtime_minutes) if r.overtime_minutes else '—' }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('chart-column', 'No employees in this period', 'Try another period or department.') }}{% endif %}
+</section>
+{% endblock %}

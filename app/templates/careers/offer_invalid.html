@@ -1,0 +1,10 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block page_title %}Link not valid{% endblock %}
+{% block content %}
+<div class="card careers-message"><div class="card-body">
+  <div class="stat-icon">{{ icon('info') }}</div>
+  <h1>This link is no longer valid</h1>
+  <p>It may have been used already or replaced by a newer link. Please contact {{ org.name }} for help.</p>
+</div></div>
+{% endblock %}

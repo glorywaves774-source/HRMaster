@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, pagination, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Attendance corrections{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), ('Corrections', None)]) }}
+<div class="page-header"><div><h1>Attendance corrections</h1><p>Requests from staff to fix missed or wrong clock times. Approved requests update the attendance record.</p></div></div>
+<nav class="tabs">{% for s in ['pending', 'approved', 'rejected', 'cancelled'] %}<a href="{{ url_for('attendance.corrections', status=s) }}" {% if status == s %}aria-current="page"{% endif %}>{{ s|capitalize }}</a>{% endfor %}</nav>
+<section class="card">
+  {% if page.items %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Date</th><th>Requested times</th><th>Reason</th><th>Status</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{% for c in page.items %}<tr>
+      <td class="cell-primary"><div class="cell-user">{{ emp_avatar(c.employee) }}<div><strong>{{ c.employee.full_name }}</strong><div class="meta">{{ c.created_at|dt }}</div></div></div></td>
+      <td data-label="Date">{{ c.work_date.strftime('%a %d %b %Y') }}</td>
+      <td data-label="Requested" class="mono">{{ c.clock_in_at|localtime }} – {{ c.clock_out_at|localtime }}</td>
+      <td data-label="Reason" class="small">{{ c.reason }}{% if c.review_note %}<div class="muted">Reviewer: {{ c.review_note }}</div>{% endif %}</td>
+      <td data-label="Status">{{ badge(c.status|capitalize, {'pending': 'warning', 'approved': 'success', 'rejected': 'danger', 'cancelled': 'neutral'}[c.status]) }}{% if c.reviewed_by %}<div class="small muted">{{ c.reviewed_by.full_name }}</div>{% endif %}</td>
+      <td class="actions">{% if c.status == 'pending' and can_review(c) %}
+        <form method="post" class="review-form" action="{{ url_for('attendance.review', cid=c.id, decision='approve') }}">
+          {{ review_form.csrf_token }}
+          <input type="text" name="note" placeholder="Note (optional)" aria-label="Review note" maxlength="500">
+          <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 'icon-sm') }}Approve</button>
+          <button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('attendance.review', cid=c.id, decision='reject') }}">Reject</button>
+        </form>
+      {% elif c.status == 'pending' %}<span class="small muted">Awaiting another reviewer</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {{ pagination(page, 'attendance.corrections') }}
+  {% else %}{{ empty_state('list-checks', 'Nothing here', 'Correction requests from your team will appear here.' if status == 'pending' else 'No ' ~ status ~ ' requests.') }}{% endif %}
+</section>
+{% endblock %}

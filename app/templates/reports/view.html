@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs, post_button with context %}
+{% from "reports/_macros.html" import kpis, chart_card, result_table with context %}
+{% block title %}{{ r.title if r else rd.title }}{% endblock %}
+{% block head_scripts %}<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>{% endblock %}
+{% block content %}
+{% if run is defined and run %}
+{{ breadcrumbs([('Reports', url_for('reports.index')), ('Delivered to me', url_for('reports.delivered')), (run.title, None)]) }}
+<div class="page-header"><div><h1>{{ r.title }}</h1>
+  <p>Scheduled copy, frozen on {{ run.created_at.strftime('%d %b %Y at %H:%M') }} UTC{% if run.schedule %} from “{{ run.schedule.name }}”{% endif %}. The figures do not change; open the live report for today's numbers.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('reports.run_export', rid=run.id, fmt='xlsx') }}">{{ icon('file-spreadsheet', 'icon-sm') }}Excel</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.run_export', rid=run.id, fmt='csv') }}">{{ icon('download', 'icon-sm') }}CSV</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.run_print', rid=run.id) }}" target="_blank" rel="noopener">{{ icon('printer', 'icon-sm') }}Print / PDF</a>
+    {% if rd %}<a class="btn btn-primary" href="{{ url_for('reports.view', key=run.report_key, **{'from': run.period_from.isoformat(), 'to': run.period_to.isoformat(), 'range': 'custom'}) }}">{{ icon('refresh-cw', 'icon-sm') }}Live report</a>{% endif %}
+  </div></div>
+<div class="chip-row report-filters-applied">{% for lb in r.filters %}<span class="chip">{{ lb }}</span>{% endfor %}</div>
+{% else %}
+{{ breadcrumbs([('Reports', url_for('reports.index')), (rd.title, None)]) }}
+<div class="page-header"><div><h1>{{ rd.title }}</h1><p>{{ rd.description }}</p></div>
+  {% if r %}<div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('reports.export', key=rd.key, fmt='xlsx', **f.query_args()) }}">{{ icon('file-spreadsheet', 'icon-sm') }}Excel</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.export', key=rd.key, fmt='csv', **f.query_args()) }}">{{ icon('download', 'icon-sm') }}CSV</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.print_view', key=rd.key, **f.query_args()) }}" target="_blank" rel="noopener">{{ icon('printer', 'icon-sm') }}Print / PDF</a>
+    {% if current_user.has_permission('reports.schedule') %}<a class="btn btn-primary" href="{{ url_for('reports.new_schedule', report=rd.key) }}">{{ icon('calendar-clock', 'icon-sm') }}Schedule</a>{% endif %}
+  </div>{% endif %}</div>
+
+<form method="get" class="card report-filters" data-report-filters aria-label="Report filters">
+  <div class="field"><label for="f-range">Period</label>
+    <select id="f-range" name="range">{% for k, lb in presets %}<option value="{{ k }}" {% if f.preset == k %}selected{% endif %}>{{ lb }}</option>{% endfor %}<option value="custom" {% if not f.preset %}selected{% endif %}>Custom dates</option></select></div>
+  <div class="field"><label for="f-from">From</label><input id="f-from" type="date" name="from" value="{{ f.date_from.isoformat() }}"></div>
+  <div class="field"><label for="f-to">To</label><input id="f-to" type="date" name="to" value="{{ f.date_to.isoformat() }}"></div>
+  <div class="field"><label for="f-dept">Department</label>
+    <select id="f-dept" name="department"><option value="">{{ 'All departments' if scope.everything else 'All my departments' }}</option>{% for d in departments %}<option value="{{ d.id }}" {% if f.department_id == d.id %}selected{% endif %}>{{ d.name }}{% if d.status != 'active' %} (closed){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="f-type">Employment type</label>
+    <select id="f-type" name="type"><option value="">All types</option>{% for k, lb in types %}<option value="{{ k }}" {% if f.employment_type == k %}selected{% endif %}>{{ lb }}</option>{% endfor %}</select></div>
+  <div class="report-filters-go"><button class="btn btn-primary" type="submit">{{ icon('filter', 'icon-sm') }}Apply</button></div>
+</form>
+{% endif %}
+
+{% if not r %}
+<section class="card">{{ empty_state('building-2', 'No departments to report on', 'Analytics for department heads cover the departments they head. Ask HR to set you as head of your department, or to give you organization-wide reporting access.') }}</section>
+{% else %}
+{% if r.notes %}<div class="alert alert-info report-notes">{{ icon('info', 'icon-sm') }}<div>{% for n in r.notes %}<p>{{ n }}</p>{% endfor %}</div></div>{% endif %}
+{{ kpis(r) }}
+<div class="chart-grid">
+  {% for c in r.charts %}{{ chart_card(c) }}{% endfor %}
+</div>
+{% for t in r.tables %}{{ result_table(t) }}{% endfor %}
+<p class="small muted report-generated">Generated {{ r.generated_at[:16].replace('T', ' ') }} UTC · {{ r.filters|join(' · ') }}</p>
+{% endif %}
+{% endblock %}

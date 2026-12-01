@@ -1,0 +1,296 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon, avatar, brand_mark, breadcrumbs with context %}
+{% macro nav_item(endpoint, label, icon_name, match=None, count=0) -%}
+  {% set active = request.endpoint == endpoint or (match and request.endpoint and request.endpoint.startswith(match)) %}
+  <a class="nav-item" href="{{ url_for(endpoint) }}" {% if active %}aria-current="page"{% endif %} title="{{ label }}">
+    {{ icon(icon_name) }}<span class="nav-text">{{ label }}</span>{% if count %}<span class="nav-count" aria-label="{{ count }} waiting">{{ count }}</span>{% endif %}
+  </a>
+{%- endmacro %}
+{% block body %}
+{% set org = current_user.organization %}
+<div class="app" data-sidebar="expanded">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="sidebar-brand">
+      {% if current_user.is_platform_user %}
+        <span class="brand-mark">H+</span>
+        <div class="brand-text"><div class="brand-name">HRMaster+</div><div class="brand-sub">Platform console</div></div>
+      {% else %}
+        {{ brand_mark(org) }}
+        <div class="brand-text"><div class="brand-name">{{ org.name }}</div><div class="brand-sub">{{ org.type_label }}</div></div>
+      {% endif %}
+    </div>
+
+    {% if current_user.is_platform_user %}
+      <div class="nav-section">
+        <div class="nav-label">Platform</div>
+        {{ nav_item('platform.index', 'Overview', 'layout-dashboard') }}
+        {{ nav_item('platform.organizations', 'Organizations', 'building-2', 'platform.organization') }}
+        {% if current_user.has_permission('platform.billing') %}{{ nav_item('billing.platform_index', 'Billing', 'receipt', ('billing.platform_index', 'billing.platform_invoice')) }}{% endif %}
+        {% if current_user.has_permission('platform.audit') %}{{ nav_item('platform.audit_log', 'Platform audit log', 'history') }}{% endif %}
+      </div>
+    {% else %}
+      <div class="nav-section">
+        <div class="nav-label">Workspace</div>
+        {{ nav_item('dashboard.index', 'Home' if self_service_only() else 'Dashboard', 'layout-dashboard' if not self_service_only() else 'house') }}
+        {{ nav_item('dashboard.notifications', 'Notifications', 'bell') }}
+        {{ nav_item('announcements.index', 'Announcements', 'megaphone', 'announcements.', unread_announcement_count()) }}
+        {% if assistant_available() %}{{ nav_item('assistant.index', 'HR assistant', 'bot', 'assistant.conversation') }}{% endif %}
+        {% if assistant_can_draft() %}{{ nav_item('assistant.draft', 'Draft with AI', 'sparkles') }}{% endif %}
+        {% if current_user.has_permission('requests.manage') %}{{ nav_item('hrdesk.index', 'HR requests', 'inbox', 'hrdesk.', desk_count()) }}{% endif %}
+      </div>
+      {% if current_user.has_any_permission('profile.self', 'requests.self', 'documents.self') %}
+      <div class="nav-section">
+        <div class="nav-label">Me</div>
+        {% if not self_service_only() %}{{ nav_item('ess.home', 'My home', 'house') }}{% endif %}
+        {% if current_user.has_permission('profile.self') %}{{ nav_item('ess.profile', 'My profile', 'user-pen', 'ess.change') }}{% endif %}
+        {% if current_user.has_permission('requests.self') %}{{ nav_item('ess.requests', 'My requests', 'inbox', 'ess.request') }}{% endif %}
+        {% if current_user.has_permission('documents.self') %}{{ nav_item('ess.documents', 'My documents', 'file-text', 'ess.document') }}{% endif %}
+        {% if documents_enabled() and current_user.has_permission('documents.self') %}{{ nav_item('documents.my_library', 'Policies & handbook', 'book-open', 'documents.my_document') }}{{ nav_item('documents.my_letters', 'My letters', 'file-signature', ('documents.my_letter', 'documents.my_sign'), documents_todo()) }}{% endif %}
+        {% if relations_enabled() and current_user.has_permission('relations.self') %}{{ nav_item('relations.my_cases', 'Grievances & cases', 'message-square-warning', 'relations.my_case') }}{% endif %}
+      </div>
+      {% endif %}
+      {% if current_user.has_any_permission('leave.apply', 'leave.approve', 'leave.manage') %}
+      <div class="nav-section">
+        <div class="nav-label">Leave</div>
+        {% if current_user.has_permission('leave.apply') %}{{ nav_item('leave.me', 'My leave', 'calendar-days') }}{% endif %}
+        {% if current_user.has_any_permission('leave.approve', 'leave.manage') %}
+        {{ nav_item('leave.approvals', 'Leave approvals', 'check-circle-2') }}
+        {{ nav_item('leave.overview', 'Leave overview', 'layout-dashboard', 'leave.overview') }}
+        {{ nav_item('leave.calendar', 'Leave calendar', 'calendar-check') }}
+        {% endif %}
+        {% if current_user.has_permission('leave.manage') %}
+        {{ nav_item('leave.balances', 'Leave balances', 'wallet', 'leave.balance') }}
+        {{ nav_item('leave.types', 'Leave policies', 'settings', 'leave.type') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if current_user.has_any_permission('attendance.self', 'attendance.team', 'attendance.manage') %}
+      <div class="nav-section">
+        <div class="nav-label">Time</div>
+        {% if current_user.has_permission('attendance.self') %}{{ nav_item('attendance.me', 'My attendance', 'clock') }}{% endif %}
+        {% if current_user.has_any_permission('attendance.team', 'attendance.manage') %}
+        {{ nav_item('attendance.register', 'Attendance register', 'calendar-check', 'attendance.register') }}
+        {{ nav_item('attendance.corrections', 'Corrections', 'list-checks') }}
+        {{ nav_item('attendance.reports', 'Attendance reports', 'chart-column') }}
+        {% endif %}
+        {% if current_user.has_permission('attendance.manage') %}
+        {{ nav_item('attendance.schedules', 'Shifts & schedules', 'calendar-days', 'attendance.schedule') }}
+        {{ nav_item('attendance.holidays', 'Public holidays', 'sun') }}
+        {{ nav_item('attendance.devices', 'Time clocks', 'fingerprint', 'attendance.device') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if payroll_enabled() and current_user.has_any_permission('payroll.self', 'payroll.view', 'payroll.process') %}
+      <div class="nav-section">
+        <div class="nav-label">Payroll</div>
+        {% if current_user.has_permission('payroll.self') %}{{ nav_item('payroll.me', 'My payslips', 'file-text') }}{% endif %}
+        {% if current_user.has_permission('payroll.view') %}{{ nav_item('payroll.index', 'Payroll runs', 'wallet', 'payroll.run') }}{% endif %}
+        {% if current_user.has_permission('payroll.process') %}
+        {{ nav_item('payroll.people', 'Employee pay', 'banknote', 'payroll.pay_') }}
+        {{ nav_item('payroll.components', 'Pay components', 'layers', 'payroll.component') }}
+        {{ nav_item('payroll.settings', 'Payroll settings', 'settings') }}
+        {% endif %}
+        {% if current_user.has_any_permission('payroll.view', 'reports.payroll') %}{{ nav_item('payroll.rules', 'Tax & SSNIT rates', 'landmark') }}{% endif %}
+      </div>
+      {% endif %}
+      {% if performance_enabled() and current_user.has_any_permission('performance.self', 'performance.review', 'performance.manage') %}
+      <div class="nav-section">
+        <div class="nav-label">Performance</div>
+        {{ nav_item('performance.index', 'My appraisals', 'target', 'performance.appraisal', performance_actions()) }}
+        {% if current_user.has_permission('performance.review') %}{{ nav_item('performance.team', 'Team appraisals', 'users') }}{% endif %}
+        {% if current_user.has_permission('performance.manage') %}
+        {{ nav_item('performance.cycles', 'Appraisal cycles', 'calendar-check', 'performance.cycle') }}
+        {{ nav_item('performance.templates', 'Appraisal templates', 'layers', 'performance.template') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if training_enabled() and current_user.has_any_permission('training.self', 'training.manage') %}
+      {% set tp = training_pending() %}
+      <div class="nav-section">
+        <div class="nav-label">Training</div>
+        {% if current_user.has_permission('training.manage') %}{{ nav_item('training.index', 'Training overview', 'graduation-cap') }}{% endif %}
+        {% if current_user.has_permission('training.self') %}{{ nav_item('training.me', 'My training', 'book-open') }}{% endif %}
+        {{ nav_item('training.calendar', 'Training calendar', 'calendar-days', 'training.session') }}
+        {% if tp or current_user.has_permission('training.manage') %}{{ nav_item('training.approvals', 'Training approvals', 'list-checks', None, tp) }}{% endif %}
+        {% if current_user.has_permission('training.manage') %}
+        {{ nav_item('training.programmes', 'Programmes', 'layers', 'training.programme') }}
+        {{ nav_item('training.certificates', 'Certificates', 'badge-check') }}
+        {{ nav_item('training.skills', 'Skills inventory', 'sparkles') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if show_recruitment_nav() %}
+      <div class="nav-section">
+        <div class="nav-label">Recruitment</div>
+        {% if current_user.has_permission('recruitment.manage') %}
+        {{ nav_item('recruitment.index', 'Vacancies', 'briefcase', 'recruitment.vacanc') }}
+        {{ nav_item('recruitment.candidates', 'Candidates', 'users', 'recruitment.candidate') }}
+        {% endif %}
+        {{ nav_item('recruitment.my_interviews', 'My interviews', 'calendar-check', 'recruitment.interview', interviews_to_score()) }}
+      </div>
+      {% endif %}
+      {% if documents_enabled() and current_user.has_permission('documents.manage') %}
+      <div class="nav-section">
+        <div class="nav-label">Documents</div>
+        {{ nav_item('documents.index', 'Documents overview', 'folder-lock') }}
+        {{ nav_item('documents.library', 'Library', 'book-open', ('documents.library_document', 'documents.new_document', 'documents.edit_document')) }}
+        {{ nav_item('documents.letters', 'Letters', 'file-text', ('documents.letter', 'documents.new_letter')) }}
+        {{ nav_item('documents.templates', 'Letter templates', 'file-plus', ('documents.new_template', 'documents.edit_template')) }}
+        {{ nav_item('documents.signatures', 'Signatures', 'pen-line', 'documents.signature') }}
+        {{ nav_item('documents.expiring', 'Expiry & renewals', 'calendar-clock') }}
+      </div>
+      {% endif %}
+      {% if relations_nav() %}
+      <div class="nav-section">
+        <div class="nav-label">Relations</div>
+        {{ nav_item('relations.index', 'Relations overview', 'scale') }}
+        {{ nav_item('relations.cases', 'Cases', 'folder-open', 'relations.case') }}
+        {% if current_user.has_permission('relations.manage') %}
+        {{ nav_item('relations.warnings', 'Warnings register', 'triangle-alert') }}
+        {{ nav_item('relations.reports', 'Relations report', 'chart-column') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if analytics_enabled() %}
+      <div class="nav-section">
+        <div class="nav-label">Analytics</div>
+        {{ nav_item('reports.index', 'Reports & analytics', 'chart-column', ('reports.view', 'reports.print_view')) }}
+        {{ nav_item('reports.schedules', 'Scheduled reports', 'calendar-clock', ('reports.new_schedule', 'reports.edit_schedule')) }}
+        {{ nav_item('reports.delivered', 'Delivered to me', 'inbox', 'reports.run', reports_delivered_unread()) }}
+      </div>
+      {% endif %}
+      {% if current_user.has_permission('employees.view') %}
+      <div class="nav-section">
+        <div class="nav-label">People</div>
+        {{ nav_item('employees.index', 'Employees', 'users', 'employees.') }}
+        {{ nav_item('structure.org_chart', 'Organization chart', 'network') }}
+        {% if current_user.has_permission('employees.view_all') %}
+        {{ nav_item('structure.departments', 'Departments', 'building-2', 'structure.department') }}
+        {{ nav_item('structure.positions', 'Positions', 'briefcase', 'structure.position') }}
+        {{ nav_item('structure.grades', 'Job grades', 'layers', 'structure.grade') }}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if current_user.has_any_permission('users.view', 'audit.view', 'org.settings', 'org.branding') or integrations_nav() %}
+      <div class="nav-section">
+        <div class="nav-label">Administration</div>
+        {% if current_user.has_permission('users.view') %}{{ nav_item('team.index', 'Users & roles', 'user-cog', 'team.') }}{% endif %}
+        {% if current_user.has_permission('audit.view') %}{{ nav_item('organization.audit_log', 'Audit log', 'history') }}{% endif %}
+        {% if current_user.has_permission('ai.manage') and current_user.organization.plan in ('professional', 'business', 'enterprise') %}{{ nav_item('assistant.settings', 'HR assistant settings', 'bot') }}{% endif %}
+        {% if current_user.has_any_permission('billing.view', 'billing.manage') %}{{ nav_item('billing.index', 'Billing', 'credit-card', ('billing.index', 'billing.invoice', 'billing.fake_checkout')) }}{% endif %}
+        {% if integrations_nav() %}{{ nav_item('integrations.index', 'Integrations', 'plug', 'integrations.') }}{% endif %}
+        {% if current_user.has_permission('org.settings') %}{{ nav_item('messaging.org_settings', 'E-mail & SMS', 'send', ('messaging.org_settings', 'messaging.delivery_log')) }}{% endif %}
+        {% if current_user.has_permission('org.settings') %}{{ nav_item('organization.settings', 'Settings', 'settings', 'organization.') }}
+        {% elif current_user.has_permission('org.branding') %}{{ nav_item('organization.branding', 'Branding', 'image') }}{% endif %}
+      </div>
+      {% endif %}
+    {% endif %}
+    <div class="nav-section">
+      <div class="nav-label">Personal</div>
+      {{ nav_item('account.profile', 'My account', 'user') }}
+      {% if current_user.organization_id %}{{ nav_item('messaging.preferences', 'Notification settings', 'bell-ring') }}{% endif %}
+    </div>
+
+    <div class="sidebar-footer">
+      <button type="button" class="nav-item w-full btn-ghost sidebar-collapse-btn" style="border:0;background:none;cursor:pointer" data-sidebar-toggle title="Collapse sidebar">
+        {{ icon('panel-left') }}<span class="nav-text">Collapse</span>
+      </button>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" data-drawer-close></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="btn btn-ghost btn-icon mobile-only" data-drawer-open aria-label="Open menu">{{ icon('menu') }}</button>
+      <form class="topbar-search" role="search" method="get" action="{{ url_for('platform.organizations') if current_user.is_platform_user else url_for('dashboard.search') }}">
+        {{ icon('search') }}
+        <input type="search" name="q" placeholder="{{ 'Search organizations…' if current_user.is_platform_user else 'Search employees and users…' }}  ⌘K" aria-label="Search" data-global-search value="{{ request.args.get('q', '') if request.endpoint in ('dashboard.search', 'platform.organizations') else '' }}">
+      </form>
+      <div class="topbar-actions">
+        {% if org and org.trial_days_left is not none %}
+          {% if not org.trial_period_open %}{% if current_user.has_permission('billing.manage') %}<a class="badge badge-warning desktop-only" href="{{ url_for('billing.index') }}">Trial ended · Pay to continue</a>{% endif %}
+          {% elif current_user.has_permission('billing.manage') %}<a class="badge badge-info desktop-only" href="{{ url_for('billing.index') }}">{{ org.trial_days_left }} days left in trial · Choose a plan</a>{% else %}<span class="badge badge-info desktop-only">{{ org.trial_days_left }} days left in trial</span>{% endif %}
+        {% endif %}
+        <button type="button" class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Toggle dark mode">{{ icon('moon') }}</button>
+        {% if not current_user.is_platform_user %}
+        <div class="menu">
+          <button type="button" class="btn btn-ghost btn-icon menu-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" style="position:relative">
+            {{ icon('bell') }}{% if unread_notifications %}<span class="notif-dot" aria-label="{{ unread_notifications }} unread"></span>{% endif %}
+          </button>
+          <div class="menu-panel" style="min-width:320px">
+            <div class="menu-header flex justify-between items-center">
+              <span class="name">Notifications</span>
+              {% if unread_notifications %}
+              <form method="post" action="{{ url_for('dashboard.notifications') }}" class="inline-form" data-no-loading>{{ post_form.csrf_token }}<button class="btn btn-ghost btn-sm" type="submit">Mark all read</button></form>
+              {% endif %}
+            </div>
+            {% for n in recent_notifications %}
+              <a class="menu-item" href="{{ n.link or url_for('dashboard.notifications') }}">
+                {{ icon(n.icon or 'bell') }}
+                <span><span style="font-weight:{{ 600 if not n.read_at else 400 }}">{{ n.title }}</span><br><span class="small muted">{{ n.created_at|dt }}</span></span>
+              </a>
+            {% else %}
+              <div class="menu-item muted">{{ icon('inbox') }} You're all caught up</div>
+            {% endfor %}
+            <div class="menu-sep"></div>
+            <a class="menu-item" href="{{ url_for('dashboard.notifications') }}">{{ icon('arrow-right') }}View all</a>
+          </div>
+        </div>
+        {% endif %}
+        <div class="menu">
+          <button type="button" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+            {{ avatar(current_user, 'avatar-sm') }}{{ icon('chevron-down', 'icon-sm desktop-only') }}
+          </button>
+          <div class="menu-panel">
+            <div class="menu-header">
+              <div class="name">{{ current_user.full_name }}</div>
+              <div class="meta">{{ current_user.email }}</div>
+              <div class="meta">{{ current_user.role.name }}{% if org %} · {{ org.name }}{% endif %}</div>
+            </div>
+            <a class="menu-item" href="{{ url_for('account.profile') }}">{{ icon('user') }}My account</a>
+            {% if current_user.organization_id %}<a class="menu-item" href="{{ url_for('messaging.preferences') }}">{{ icon('bell-ring') }}Notification settings</a>{% endif %}
+            <button type="button" class="menu-item" data-install-app hidden>{{ icon('download') }}Install app</button>
+            <div class="small muted" style="padding:6px 12px 2px">Appearance</div>
+            <div class="theme-switch" role="group" aria-label="Theme">
+              <button type="button" data-theme-set="light" aria-label="Light">{{ icon('sun', 'icon-sm') }}</button>
+              <button type="button" data-theme-set="dark" aria-label="Dark">{{ icon('moon', 'icon-sm') }}</button>
+              <button type="button" data-theme-set="system" aria-label="System">{{ icon('monitor', 'icon-sm') }}</button>
+            </div>
+            <div class="menu-sep"></div>
+            <form method="post" action="{{ url_for('auth.logout') }}" data-no-loading>
+              {{ post_form.csrf_token }}
+              <button type="submit" class="menu-item">{{ icon('log-out') }}Sign out</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="main">
+      {% set bb = billing_banner() %}{% if bb and not (request.endpoint or '').startswith('billing.') %}
+      <div class="alert alert-{{ bb[0] }} billing-banner">{{ icon('credit-card') }}<p>{{ bb[1] }} <a href="{{ url_for('billing.index') }}">Go to billing</a></p></div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <nav class="mobile-tabbar" aria-label="Quick navigation">
+    {% if current_user.is_platform_user %}
+      <a href="{{ url_for('platform.index') }}" {% if request.endpoint == 'platform.index' %}aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}Overview</a>
+      <a href="{{ url_for('platform.organizations') }}" {% if request.endpoint and request.endpoint.startswith('platform.organization') %}aria-current="page"{% endif %}>{{ icon('building-2') }}Orgs</a>
+    {% else %}
+      <a href="{{ url_for('dashboard.index') }}" {% if request.endpoint in ('dashboard.index', 'ess.home') %}aria-current="page"{% endif %}>{{ icon('house') }}Home</a>
+      {% if current_user.has_permission('employees.view') %}<a href="{{ url_for('employees.index') }}" {% if request.endpoint and request.endpoint.startswith('employees.') %}aria-current="page"{% endif %}>{{ icon('users') }}People</a>
+      {% elif current_user.has_permission('users.view') %}<a href="{{ url_for('team.index') }}" {% if request.endpoint and request.endpoint.startswith('team.') %}aria-current="page"{% endif %}>{{ icon('user-cog') }}Team</a>{% endif %}
+      {% if current_user.has_permission('attendance.self') %}<a href="{{ url_for('attendance.me') }}" {% if request.endpoint == 'attendance.me' %}aria-current="page"{% endif %}>{{ icon('clock') }}Clock</a>{% endif %}
+      {% if current_user.has_permission('leave.apply') %}<a href="{{ url_for('leave.me') }}" {% if request.endpoint == 'leave.me' %}aria-current="page"{% endif %}>{{ icon('calendar-days') }}Leave</a>{% endif %}
+      <a href="{{ url_for('dashboard.notifications') }}" {% if request.endpoint == 'dashboard.notifications' %}aria-current="page"{% endif %}>{{ icon('bell') }}Alerts</a>
+    {% endif %}
+    {% if not current_user.is_platform_user and current_user.has_permission('profile.self') %}
+    <a href="{{ url_for('ess.profile') }}" {% if request.endpoint and request.endpoint.startswith('ess.') and request.endpoint != 'ess.home' %}aria-current="page"{% endif %}>{{ icon('user') }}Me</a>
+    {% else %}
+    <a href="{{ url_for('account.profile') }}" {% if request.endpoint == 'account.profile' %}aria-current="page"{% endif %}>{{ icon('user') }}Account</a>
+    {% endif %}
+  </nav>
+</div>
+{% endblock %}

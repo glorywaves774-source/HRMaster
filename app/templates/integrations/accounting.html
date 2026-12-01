@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, empty_state with context %}
+{% block title %}Accounting exports{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index')), ('Accounting', None)]) }}
+<div class="page-header"><div><h1>Accounting exports</h1><p>Match each payroll line to an account in your chart of accounts once. Every approved payroll run can then be downloaded as a balanced journal for Xero, QuickBooks Online or any system that imports CSV.</p></div></div>
+<div class="grid grid-main-aside">
+<form method="post" class="card" novalidate>
+  {{ post_form.csrf_token }}
+  <div class="card-header"><div><h2>Accounts & format</h2></div></div>
+  <div class="card-body form">
+    <div class="field {% if errors.journal_format %}has-error{% endif %}"><label for="journal_format">Import into</label>
+      <select id="journal_format" name="journal_format">{% for k, label in formats.items() %}<option value="{{ k }}" {% if s.journal_format == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <p class="hint">Xero uses account <strong>codes</strong>; QuickBooks Online matches account <strong>names</strong> exactly (turn off account numbers before importing). You can still download any format below.</p></div>
+    <div class="table-wrap"><table class="table table-stack accounts-table">
+      <thead><tr><th>Payroll line</th><th>Side</th><th>Account code</th><th>Account name</th></tr></thead>
+      <tbody>{% for key, dcode, dname, side, cur in lines %}
+        <tr><td data-label="Line"><strong>{{ dname }}</strong></td>
+          <td data-label="Side">{{ badge('Debit' if side == 'debit' else 'Credit', 'info' if side == 'debit' else 'neutral', False) }}</td>
+          <td data-label="Code"><div class="field mb-0 {% if errors.get(key ~ '_code') %}has-error{% endif %}"><input name="{{ key }}_code" value="{{ form_values.get(key ~ '_code') if form_values else cur[0] }}" maxlength="20" aria-label="{{ dname }} account code" class="input-sm mono"></div></td>
+          <td data-label="Name"><input name="{{ key }}_name" value="{{ form_values.get(key ~ '_name') if form_values else cur[1] }}" maxlength="120" aria-label="{{ dname }} account name" class="input-sm"></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <label class="checkbox"><input type="checkbox" name="split_by_department" value="y" {% if s.split_by_department %}checked{% endif %}> Split the expense lines by department</label>
+    <div class="form-grid">
+      <div class="field"><label for="tracking_name">Department tracking name</label><input id="tracking_name" name="tracking_name" value="{{ s.tracking_name }}" maxlength="40"><p class="hint">Xero tracking category (or QuickBooks class) that holds your departments.</p></div>
+      <div class="field"><label for="xero_tax_rate">Xero tax rate</label><input id="xero_tax_rate" name="xero_tax_rate" value="{{ s.xero_tax_rate }}" maxlength="40"><p class="hint">Payroll is outside VAT — use the name of your “no tax” rate.</p></div>
+      <div class="field {% if errors.narration %}has-error{% endif %}"><label for="narration">Journal narration</label><input id="narration" name="narration" value="{{ s.narration }}" maxlength="120"><p class="hint"><span class="mono">{period}</span> becomes the month, e.g. “Payroll October 2026”.</p></div>
+    </div>
+  </div>
+  <div class="card-footer"><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}Save</button></div>
+</form>
+<aside class="stack">
+  <section class="card">
+    <div class="card-header"><h3>Approved payroll runs</h3></div>
+    {% if runs %}
+    <ul class="list">{% for r in runs %}
+      <li class="list-item journal-row"><div class="grow"><a href="{{ url_for('integrations.journal_preview', rid=r.id) }}"><strong>{{ r.label }}</strong></a><div class="small muted">Paid {{ r.pay_date.strftime('%d %b %Y') }} · {{ r.employee_count }} employees</div></div>
+        {% if can_export %}<div class="chip-row">{% for k in formats %}<a class="chip" href="{{ url_for('integrations.journal_csv', rid=r.id, format=k) }}" title="{{ formats[k] }}">{{ icon('download', 'icon-sm') }}{{ {'generic': 'CSV', 'xero': 'Xero', 'quickbooks': 'QuickBooks'}[k] }}</a>{% endfor %}</div>{% endif %}</li>{% endfor %}</ul>
+    {% else %}{{ empty_state('calculator', 'No approved payroll yet', 'Journals appear here once a payroll run is approved.') }}{% endif %}
+  </section>
+  <section class="card"><div class="card-body small muted">
+    <p><strong>How the journal is built.</strong> Gross pay and the employer's SSNIT and Tier 3 contributions are debited as expenses. PAYE, SSNIT Tier 1, Tier 2, Tier 3, other deductions and net pay are credited as liabilities, to be cleared when you pay GRA, SSNIT, the trustees and your staff.</p>
+    <p class="mb-0">Figures are taken from the approved payslips, so the journal always balances. Downloads are recorded in the audit log.</p></div></section>
+</aside>
+</div>
+{% endblock %}

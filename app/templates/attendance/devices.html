@@ -1,0 +1,60 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Time clocks{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), ('Time clocks', None)]) }}
+<div class="page-header">
+  <div><h1>Time clocks & imports</h1><p>Connect fingerprint and face terminals, or import attendance logs. Employees are matched by their <strong>time-clock ID</strong> (set on each employee record).</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('attendance.new_device') }}">{{ icon('plus') }}Register device</a></div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Devices</h2></div>
+      {% if devices %}
+      <div class="table-wrap"><table class="table table-stack">
+        <thead><tr><th>Device</th><th>Connection</th><th>Last contact</th><th>Status</th><th class="actions"></th></tr></thead>
+        <tbody>{% for d in devices %}<tr>
+          <td class="cell-primary"><strong>{{ d.name }}</strong><div class="small muted">{{ d.location or '' }}{% if d.serial_number %} · SN <span class="mono">{{ d.serial_number }}</span>{% endif %}</div></td>
+          <td data-label="Connection" class="small">{{ vendors[d.vendor] }}</td>
+          <td data-label="Last contact" class="small">{{ d.last_seen_at|dt if d.last_seen_at else 'Never' }}{% if d.last_seen_ip %}<div class="muted mono">{{ d.last_seen_ip }}</div>{% endif %}</td>
+          <td data-label="Status">{{ badge(d.status|capitalize, 'success' if d.status == 'active' else 'neutral') }}</td>
+          <td class="actions">
+            {% if d.vendor == 'api' %}{{ post_button(url_for('attendance.device_action', did=d.id, action='rotate'), 'New token', 'key-round', 'btn-ghost btn-sm', confirm='The current token will stop working immediately.', confirm_title='Issue a new token?') }}{% endif %}
+            {% if d.status == 'active' %}{{ post_button(url_for('attendance.device_action', did=d.id, action='disable'), 'Disable', None, 'btn-ghost btn-sm', confirm='Punches from this device will be rejected.', confirm_title='Disable device?') }}
+            {% else %}{{ post_button(url_for('attendance.device_action', did=d.id, action='enable'), 'Enable', None, 'btn-secondary btn-sm') }}{% endif %}
+          </td></tr>{% endfor %}</tbody></table></div>
+      {% else %}{{ empty_state('fingerprint', 'No devices registered', 'Register a ZKTeco-compatible terminal (ADMS push), connect any device through the REST API, or simply import CSV exports.') }}{% endif %}
+    </section>
+    {% if unmatched %}
+    <section class="card">
+      <div class="card-header"><div><h2>Unmatched time-clock IDs</h2><p>Punches whose ID is not set on any employee. Add the ID to the right employee record, then reprocess.</p></div>
+        {{ post_button(url_for('attendance.reprocess'), 'Reprocess', 'rotate-ccw', 'btn-secondary btn-sm') }}</div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Time-clock ID</th><th class="num">Punches</th><th>Latest</th></tr></thead>
+        <tbody>{% for bio, n, last in unmatched %}<tr><td class="mono">{{ bio }}</td><td class="num">{{ n }}</td><td class="small">{{ last|dt }}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% endif %}
+    {% if recent %}
+    <section class="card">
+      <div class="card-header"><h2>Latest punches</h2></div>
+      <div class="table-wrap"><table class="table table-stack"><thead><tr><th>Time</th><th>ID</th><th>Employee</th><th>Direction</th><th>Source</th></tr></thead>
+        <tbody>{% for p in recent %}<tr><td data-label="Time" class="small mono">{{ p.punched_at|dt }}</td><td data-label="ID" class="mono">{{ p.biometric_id }}</td>
+          <td data-label="Employee">{{ p.employee.full_name if p.employee else badge('Unmatched', 'warning') }}</td><td data-label="Direction" class="small">{{ p.direction.replace('_', ' ') }}</td>
+          <td data-label="Source" class="small">{{ p.device.name if p.device else p.source }}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% endif %}
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><div><h3>{{ icon('upload', 'icon-sm') }} Import attendance log</h3><p>CSV exported from device software (ZKTeco, Hikvision, etc.) or a spreadsheet.</p></div></div>
+      <form method="post" action="{{ url_for('attendance.import_punches') }}" enctype="multipart/form-data" class="card-body form">
+        {{ import_form.csrf_token }}
+        {{ field(import_form.file, accept=".csv,.txt") }}
+        {{ field(import_form.device_id) }}
+        <div class="small muted">Needs a header row with an ID column (<span class="mono">biometric_id</span>, <span class="mono">AC-No.</span>, <span class="mono">PIN</span> or <span class="mono">employee_number</span>) and a time column (<span class="mono">timestamp</span>, <span class="mono">Time</span>, or <span class="mono">date</span> + <span class="mono">clock</span>). Optional <span class="mono">direction</span>/<span class="mono">State</span> (In/Out). Times are read in your organization's time zone; re-importing the same file is safe.</div>
+        <div><button class="btn btn-primary" type="submit">Import</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, status_badge, empty_state with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Good to see you, {{ current_user.first_name }}</h1>
+    <p>{{ org.name }} · {{ current_user.role.name }}</p>
+  </div>
+  <div class="page-actions">
+    {% if current_user.has_permission('users.invite') %}<a class="btn btn-secondary" href="{{ url_for('team.invite') }}">{{ icon('mail') }}Invite user</a>{% endif %}
+    {% if current_user.has_permission('employees.manage') %}<a class="btn btn-primary" href="{{ url_for('employees.create') }}">{{ icon('user-plus') }}Add employee</a>{% endif %}
+  </div>
+</div>
+
+{% if stats %}
+<div class="grid grid-4 mb-4">
+  <div class="card stat-card">
+    <div class="stat-top"><span class="stat-label">Active users</span><span class="stat-icon">{{ icon('users') }}</span></div>
+    <div class="stat-value">{{ stats.active_users|number }}</div>
+    <div class="stat-meta">{{ stats.inactive_users }} deactivated</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-top"><span class="stat-label">Pending invitations</span><span class="stat-icon teal">{{ icon('mail') }}</span></div>
+    <div class="stat-value">{{ stats.pending_invites|number }}</div>
+    <div class="stat-meta">Expire after 7 days</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-top"><span class="stat-label">Roles in use</span><span class="stat-icon">{{ icon('shield-check') }}</span></div>
+    <div class="stat-value">{{ stats.roles_in_use|number }}</div>
+    <div class="stat-meta">of 9 organization roles</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-top"><span class="stat-label">Subscription</span><span class="stat-icon teal">{{ icon('credit-card') }}</span></div>
+    <div class="stat-value" style="font-size:var(--text-xl)">{{ org.plan_info.name }}</div>
+    <div class="stat-meta">{{ status_badge(org.status) }}{% if org.trial_days_left is not none %} · {{ org.trial_days_left }} days left{% endif %}</div>
+  </div>
+</div>
+{% endif %}
+
+{% if people %}
+<div class="grid grid-4 mb-4">
+  <a class="card stat-card" href="{{ url_for('employees.index') }}" style="color:inherit;text-decoration:none">
+    <div class="stat-top"><span class="stat-label">Employees</span><span class="stat-icon">{{ icon('users') }}</span></div>
+    <div class="stat-value">{{ people.total|number }}</div><div class="stat-meta">{{ people.probation }} on probation</div></a>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">New this month</span><span class="stat-icon teal">{{ icon('user-plus') }}</span></div>
+    <div class="stat-value">{{ people.new|number }}</div><div class="stat-meta">Hired since the 1st</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Exits this month</span><span class="stat-icon">{{ icon('log-out') }}</span></div>
+    <div class="stat-value">{{ people.exits|number }}</div><div class="stat-meta">Resignations, terminations, retirements</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Contracts expiring</span><span class="stat-icon teal">{{ icon('file-text') }}</span></div>
+    <div class="stat-value">{{ people.expiring_contracts|number }}</div><div class="stat-meta">In the next 30 days</div></div>
+</div>
+{% endif %}
+
+<div class="grid grid-main-aside">
+  <div>
+    {% if checklist %}
+    {% set done = checklist|selectattr(1)|list|length %}
+    <section class="card">
+      <div class="card-header">
+        <div><h2>Set up your workspace</h2><p>{{ done }} of {{ checklist|length }} steps complete</p></div>
+        <div class="progress" style="width:120px" aria-hidden="true"><span style="width: {{ (done / checklist|length * 100)|round|int }}%"></span></div>
+      </div>
+      <div class="card-body">
+        <ul class="checklist">
+          {% for label, is_done, href in checklist %}
+          <li class="{% if is_done %}done{% endif %}">
+            <span class="check">{% if is_done %}{{ icon('check') }}{% endif %}</span>{{ label }}
+            {% if href and not is_done %}<a href="{{ href }}">Start {{ icon('arrow-right', 'icon-sm') }}</a>{% elif not href and not is_done %}<span class="small subtle" style="margin-left:auto">Coming next</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if current_user.has_permission('audit.view') %}
+    <section class="card">
+      <div class="card-header"><h2>Recent activity</h2><a class="small" href="{{ url_for('organization.audit_log') }}">View audit log</a></div>
+      {% if activity %}
+      <ul class="list">
+        {% for a in activity %}
+        <li class="list-item">
+          <span class="list-icon">{{ icon('activity', 'icon-sm') }}</span>
+          <div><div><strong>{{ a.actor.full_name if a.actor else (a.actor_email or 'System') }}</strong> {{ audit_label(a.action)|lower }}{% if a.target_label and a.target_type != 'Organization' and a.target_id != a.actor_user_id|string %}: {{ a.target_label }}{% endif %}</div>
+          <div class="meta">{{ a.created_at|dt }}</div></div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty_state('history', 'No activity yet', 'Actions in your workspace will appear here.') }}{% endif %}
+    </section>
+    {% endif %}
+
+    {% if not stats %}
+    <section class="card">
+      <div class="card-body">
+        <h2 class="mb-4">Your self-service hub</h2>
+        <p class="muted">Payslips, leave applications, attendance and documents will appear here as {{ org.name }} turns on each HRMaster+ module.</p>
+        {% if current_user.has_permission('employees.view') %}<a class="btn btn-secondary mt-2" href="{{ url_for('employees.index') }}">{{ icon('users') }}My team</a>{% endif %}
+        <a class="btn btn-secondary mt-2" href="{{ url_for('account.profile') }}">{{ icon('user') }}Review my account</a>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside>
+    {% if desk.total %}
+    <section class="card">
+      <div class="card-header"><h3>HR requests</h3><a class="small" href="{{ url_for('hrdesk.index') }}">Open</a></div>
+      <ul class="list">
+        {% if desk.requests %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('hrdesk.index', tab='requests') }}">Letters and enquiries</a>{{ badge(desk.requests ~ ' open', 'warning', False) }}</li>{% endif %}
+        {% if desk.profile %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('hrdesk.index', tab='profile') }}">Profile changes</a>{{ badge(desk.profile ~ ' to approve', 'warning', False) }}</li>{% endif %}
+        {% if desk.documents %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('hrdesk.index', tab='documents') }}">Documents to review</a>{{ badge(desk.documents ~ '', 'warning', False) }}</li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if announcements %}
+    <section class="card">
+      <div class="card-header"><h3>Announcements</h3><a class="small" href="{{ url_for('announcements.index') }}">All</a></div>
+      <ul class="list">{% for a in announcements %}<li class="list-item"><span class="list-icon">{{ icon('pin' if a.pinned else 'megaphone', 'icon-sm') }}</span><div style="min-width:0"><a href="{{ url_for('announcements.show', ann_id=a.id) }}">{{ a.title }}</a><div class="meta">{{ a.published_at|dt }}</div></div></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% if payroll.run or payroll.slip %}
+    <section class="card">
+      <div class="card-header"><h3>Payroll</h3><a class="small" href="{{ url_for('payroll.run', run_id=payroll.run.id) if payroll.run else url_for('payroll.me') }}">Open</a></div>
+      <ul class="list">
+        {% if payroll.run %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('payroll.run', run_id=payroll.run.id) }}">{{ payroll.run.label }}</a>{{ badge(run_labels[payroll.run.status], run_tones[payroll.run.status], False) }}</li>
+        {% if payroll.run.is_calculated %}<li class="list-item" style="justify-content:space-between"><span>Net pay</span><strong>{{ org.currency }} {{ money(payroll.run.total('net_pay')) }}</strong></li>{% endif %}{% endif %}
+        {% if payroll.slip %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('payroll.payslip', line_id=payroll.slip.id) }}">My payslip · {{ payroll.slip.run.label }}</a><strong>{{ money(payroll.slip.d('net_pay')) }}</strong></li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if leave.to_approve or leave.mine %}
+    <section class="card">
+      <div class="card-header"><h3>Leave</h3><a class="small" href="{{ url_for('leave.me') if leave.mine else url_for('leave.approvals') }}">Open</a></div>
+      <ul class="list">
+        {% if leave.to_approve %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('leave.approvals') }}">Requests waiting for you</a><span class="badge badge-warning">{{ leave.to_approve }}</span></li>{% endif %}
+        {% for b in leave.mine or [] %}<li class="list-item" style="justify-content:space-between"><span>{{ b.leave_type.name }} available</span><strong>{{ d1(b.available) }}</strong></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if attendance %}
+    <section class="card">
+      <div class="card-header"><h3>Today's attendance</h3><a class="small" href="{{ url_for('attendance.register') }}">Register</a></div>
+      <div class="card-body">
+        {% if attendance.holiday %}<p class="mb-0">{{ icon('sun', 'icon-sm') }} {{ attendance.holiday.name }}: public holiday.</p>
+        {% elif attendance.expected %}
+        <div class="flex justify-between items-center"><span class="stat-value" style="font-size:var(--text-xl)">{{ attendance.present }}<span class="muted" style="font-size:var(--text-md)"> / {{ attendance.expected }}</span></span>
+          <span class="small muted">present</span></div>
+        <div class="progress mt-2"><span style="width: {{ (attendance.present / attendance.expected * 100)|round|int }}%"></span></div>
+        <p class="small muted mt-2 mb-0">{{ attendance.late }} late · {{ attendance.absent }} absent{% if attendance.not_yet %} · {{ attendance.not_yet }} not yet due{% endif %}</p>
+        {% else %}<p class="small muted mb-0">Nobody is scheduled to work today.</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% if people and people.total %}
+    <section class="card">
+      <div class="card-header"><h3>Staff by department</h3><a class="small" href="{{ url_for('structure.departments') }}">Departments</a></div>
+      <div class="card-body dept-bars">
+        {% set top = (people.by_dept|map(attribute=1)|max) or 1 %}
+        {% for name, count in people.by_dept %}
+        <div class="dept-bar"><span>{{ name }}</span><strong>{{ count }}</strong><div class="progress"><span style="width: {{ (count / top * 100)|round|int }}%"></span></div></div>
+        {% endfor %}
+        {% set g = people.by_gender %}
+        <p class="small muted mb-0 mt-2">Gender: {{ g.get('female', 0) }} female · {{ g.get('male', 0) }} male{% if g.get('other') or g.get('undisclosed') or g.get(None) %} · {{ (g.get('other', 0) + g.get('undisclosed', 0) + g.get(None, 0)) }} other / not recorded{% endif %}</p>
+      </div>
+    </section>
+    {% endif %}
+    {% if stats and stats.by_role %}
+    <section class="card">
+      <div class="card-header"><h3>Team by role</h3></div>
+      <ul class="list">
+        {% for name, count in stats.by_role %}
+        <li class="list-item" style="justify-content:space-between"><span>{{ name }}</span><strong>{{ count }}</strong></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-header"><div><h3>Coming to your workspace</h3><p>Next modules on the HRMaster+ roadmap</p></div></div>
+      <ul class="list">
+        {% for ic, title, text, stage in next_modules %}
+        <li class="list-item">
+          <span class="list-icon">{{ icon(ic, 'icon-sm') }}</span>
+          <div style="flex:1"><div><strong>{{ title }}</strong></div><div class="meta">{{ text }}</div></div>
+          {{ badge(stage, 'neutral', False) }}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

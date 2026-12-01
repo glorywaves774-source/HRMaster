@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ heading }}</title></head>
+<body style="margin:0;padding:0;background:#f4f6fa;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
+<span style="display:none;max-height:0;overflow:hidden">{{ (lines[0] if lines else heading)|truncate(90) }}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fa;padding:24px 12px">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
+      <tr><td style="padding:20px 28px;border-bottom:1px solid #e2e8f0">
+        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:7px;background:#0b1f3a;color:#ffffff;font-weight:700;font-size:15px;vertical-align:middle">{{ org_name[:1]|upper }}</span>
+        <span style="font-weight:600;font-size:15px;vertical-align:middle;margin-left:8px">{{ org_name }}</span>
+      </td></tr>
+      <tr><td style="padding:28px">
+        <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;font-weight:600">{{ heading }}</h1>
+        {% for line in lines %}<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#334155">{{ line }}</p>{% endfor %}
+        {% if url %}<p style="margin:20px 0 4px"><a href="{{ url }}" style="display:inline-block;background:#0b1f3a;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 20px;border-radius:8px">{{ link_label or 'Open in HRMaster+' }}</a></p>
+        <p style="margin:12px 0 0;font-size:12px;color:#64748b;word-break:break-all">Or paste this link into your browser: {{ url }}</p>{% endif %}
+      </td></tr>
+      <tr><td style="padding:16px 28px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.5;color:#64748b">
+        {{ org_name }} · sent by HRMaster+<br>
+        {% if prefs_url and not locked %}You get these e-mails for “{{ category_label }}”. <a href="{{ prefs_url }}" style="color:#2563eb">Change what you receive</a>.{% else %}This is an account e-mail and cannot be switched off.{% endif %}
+        If you were not expecting this message, you can ignore it.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>

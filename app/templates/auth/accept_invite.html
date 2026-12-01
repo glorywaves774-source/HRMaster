@@ -1,0 +1,15 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import field, password_field, badge with context %}
+{% block title %}Join {{ invitation.organization.name }}{% endblock %}
+{% block aside_title %}You've been invited to {{ invitation.organization.name }}{% endblock %}
+{% block content %}
+<h1>Join {{ invitation.organization.name }}</h1>
+<p class="lead">You were invited as {{ badge(invitation.role.name, 'info') }} using <strong>{{ invitation.email }}</strong>. Create a password to activate your account.</p>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.full_name, autocomplete="name") }}
+  {{ password_field(form.password, hint="At least 10 characters, with letters and numbers.", autocomplete="new-password") }}
+  {{ password_field(form.confirm, autocomplete="new-password") }}
+  <button type="submit" class="btn btn-primary btn-lg btn-block">Activate account</button>
+</form>
+{% endblock %}

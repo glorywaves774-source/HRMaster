@@ -1,0 +1,13 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}HR assistant{% endblock %}
+{% block content %}
+<section class="card" style="max-width:680px;margin:var(--space-8) auto">
+  <div class="card-body" style="text-align:center;padding:var(--space-8)">
+    <div class="stat-icon teal" style="margin:0 auto var(--space-4);width:56px;height:56px">{{ icon('bot') }}</div>
+    <h1 style="font-size:var(--text-2xl)">The HR assistant is part of the Professional plan</h1>
+    <p class="muted">Employees ask questions about your policies and handbook and get answers with sources; HR drafts announcements, letter templates and job adverts. Included in Professional (GH₵350/month), Business and Enterprise. Your organization is on the <strong>{{ current_user.organization.plan_info.name }}</strong> plan.</p>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">{{ icon('arrow-left', 'icon-sm') }}Back to dashboard</a>
+  </div>
+</section>
+{% endblock %}

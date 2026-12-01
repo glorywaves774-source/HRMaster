@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Pay components{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), ('Pay components', None)]) }}
+<div class="page-header">
+  <div><h1>Pay components</h1><p>Allowances, deductions and pension contributions used in pay setups and one-off inputs. Basic salary, SSNIT and PAYE are built in.</p></div>
+  <div class="page-actions">
+    {{ post_button(url_for('payroll.load_components'), 'Load Ghana defaults', 'landmark', 'btn-secondary') }}
+    <a class="btn btn-primary" href="{{ url_for('payroll.new_component') }}">{{ icon('plus') }}New component</a>
+  </div>
+</div>
+<div class="alert alert-info">{{ icon('info') }}<p>Cash allowances (transport, housing, fuel, responsibility…) are <strong>taxable</strong> under the Income Tax Act. Only genuine reimbursements of business expenses should be marked non-taxable. Benefits in kind (vehicle, accommodation) have special valuation rules and are not calculated automatically yet.</p></div>
+<section class="card">
+  {% if components %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Component</th><th>Type</th><th>Tax</th><th>Calculated as</th><th class="actions"></th></tr></thead>
+    <tbody>{% for c in components %}<tr {% if c.status == 'archived' %}class="row-muted"{% endif %}>
+      <td class="cell-primary"><strong>{{ c.name }}</strong> <span class="mono small muted">{{ c.code }}</span>{% if c.status == 'archived' %} {{ badge('Archived', 'neutral') }}{% endif %}{% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</td>
+      <td data-label="Type">{{ c.kind_label }}</td>
+      <td data-label="Tax">{% if c.special %}{{ badge(c.special|capitalize ~ ' rules', 'info', False) }}{% elif c.kind == 'earning' %}{{ badge('Taxable' if c.taxable else 'Not taxable', 'neutral' if c.taxable else 'success', False) }}{% elif c.kind.startswith('pension') %}Exempt ≤ 16.5% of basic{% else %}After tax{% endif %}</td>
+      <td data-label="Calculated as">{% if c.calc == 'percent_basic' %}% of basic{% if c.default_value is not none %} (default {{ c.default_value }}%){% endif %}{% else %}Amount{% if c.default_value is not none %} (default {{ money(c.default_value) }}){% endif %}{% endif %}</td>
+      <td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('payroll.edit_component', cid=c.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+        {% if c.status == 'active' %}{{ post_button(url_for('payroll.archive_component', cid=c.id, action='archive'), 'Archive', None, 'btn-ghost btn-sm', confirm='It will no longer be paid or deducted in new calculations. History is kept.', confirm_title='Archive component?') }}
+        {% else %}{{ post_button(url_for('payroll.archive_component', cid=c.id, action='restore'), 'Restore', None, 'btn-ghost btn-sm') }}{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('layers', 'No pay components yet', 'Load the Ghana defaults or create your own allowances and deductions.') }}{% endif %}
+</section>
+{% endblock %}

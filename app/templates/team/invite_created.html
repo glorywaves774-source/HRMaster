@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs with context %}
+{% block title %}Invitation created{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Users & roles', url_for('team.index')), ('Invitation created', None)]) }}
+<section class="card" style="max-width:640px">
+  <div class="card-body form">
+    <div class="stat-icon teal">{{ icon('circle-check') }}</div>
+    <h1>Invitation ready for {{ invitation.email }}</h1>
+    <p class="muted mb-0">Role: {{ badge(invitation.role.name, 'info') }} · Expires {{ invitation.expires_at|dt }}</p>
+    {% if email_status == 'sent' %}
+    <div class="alert alert-success mb-0">{{ icon('mail-check') }}<p><strong>We e-mailed the invitation to {{ invitation.email }}.</strong> If it doesn't arrive (check spam), copy the link below and send it another way — it is shown only once.</p></div>
+    {% elif email_status == 'queued' %}
+    <div class="alert alert-info mb-0">{{ icon('mail') }}<p><strong>The invitation e-mail is queued</strong> and will go out within a few minutes. You can also copy the link below and send it another way (WhatsApp, in person) — it is shown only once.</p></div>
+    {% else %}
+    <div class="alert alert-warning mb-0">{{ icon('triangle-alert') }}<p><strong>The invitation could not be e-mailed.</strong> Copy this link now and send it securely (WhatsApp or in person). For security it is shown only once.</p></div>
+    {% endif %}
+    <div class="copy-field">
+      <input id="invite-link" type="text" readonly value="{{ link }}" aria-label="Invitation link">
+      <button type="button" class="btn btn-secondary" data-copy="#invite-link">{{ icon('copy', 'icon-sm') }}Copy</button>
+    </div>
+  </div>
+  <div class="card-footer">
+    <a class="btn btn-ghost" href="{{ url_for('team.invite') }}">Invite another</a>
+    <a class="btn btn-primary" href="{{ url_for('team.index') }}">Done</a>
+  </div>
+</section>
+{% endblock %}

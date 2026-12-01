@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs with context %}
+{% from "relations/_macros.html" import status_badge, outcome_badge, stepper, timeline with context %}
+{% block title %}{{ c.reference }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Grievances and cases', url_for('relations.my_cases')), (c.reference, None)]) }}
+<div class="page-header"><div><h1>{{ c.title }}</h1><p><span class="mono">{{ c.reference }}</span> · {{ c.kind_label }} · {{ c.category_label }}</p>
+  <div class="flex gap-1" style="margin-top:var(--space-2);flex-wrap:wrap">{{ status_badge(c) }}{{ outcome_badge(c) }}</div></div></div>
+{{ stepper(c) }}
+
+{% if c.is_suspended %}<div class="alert alert-warning">{{ icon('pause') }}<div>You are suspended {{ 'on full pay' if c.suspension_paid else 'without pay' }} pending investigation, from {{ c.suspended_from.strftime('%d %b %Y') }}{% if c.suspended_until %} until {{ c.suspended_until.strftime('%d %b %Y') }}{% endif %}. This is not a disciplinary sanction.</div></div>{% endif %}
+
+{% if c.status == 'query' and not c.query_responded_at %}
+<section class="card action-card"><div class="card-header"><h2>{{ icon('mail') }} Respond to the query</h2>{{ badge('Due ' ~ c.query_due.strftime('%d %b %Y'), 'danger' if c.query_due < today else 'warning') }}</div>
+  <form method="post" action="{{ url_for('relations.my_respond', cid=c.id) }}" enctype="multipart/form-data" class="card-body form" novalidate>
+    {{ response_form.csrf_token }}
+    <p class="small muted" style="margin:0">Read the query letter below, then give your explanation. You can attach a written statement or supporting documents.</p>
+    {{ field(response_form.body, rows=7) }}
+    {{ field(response_form.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", hint="Optional: PDF, image or Word document, max 10 MB.") }}
+    <div><button class="btn btn-primary" type="submit" data-confirm="Your response goes to HR and can't be edited afterwards." data-confirm-title="Send your response?">{{ icon('send', 'icon-sm') }}Send response</button></div>
+  </form></section>
+{% endif %}
+
+{% if c.status == 'hearing' and c.hearing_at %}<div class="alert alert-info">{{ icon('calendar-days') }}<div>{{ 'Hearing' if c.kind == 'disciplinary' else 'Meeting' }} on <strong>{{ c.hearing_at|localtime('%A %d %B %Y at %H:%M') }}</strong> · {{ c.hearing_location }}. You may bring a colleague or union representative.</div></div>{% endif %}
+
+{% if c.decided_at %}
+<section class="card"><div class="card-header"><h2>Decision</h2>{{ outcome_badge(c) }}</div><div class="card-body">
+  {{ c.outcome_reasons|paragraphs }}
+  {% if c.appeal_outcome %}<p><strong>Appeal:</strong> {{ c.appeal_outcome_label }}.</p>{{ c.appeal_reasons|paragraphs }}{% endif %}
+  {% if c.warning_live and c.warning_expires_on %}<p class="small muted">The warning stays on your record until {{ c.warning_expires_on.strftime('%d %b %Y') }}.</p>{% endif %}
+  <div class="flex gap-2" style="flex-wrap:wrap">
+    {% if not c.acknowledged_at %}{{ post_button(url_for('relations.my_acknowledge', cid=c.id), 'Acknowledge receipt', 'check', 'btn-secondary btn-sm') }}{% else %}<span class="small muted">{{ icon('check', 'icon-sm') }} You acknowledged receipt on {{ c.acknowledged_at|localtime('%d %b %Y') }}. This doesn't affect your right to appeal.</span>{% endif %}
+  </div>
+</div></section>
+{% endif %}
+
+{% if c.can_appeal %}
+<section class="card"><div class="card-header"><h2>{{ icon('rotate-ccw') }} Appeal the decision</h2>{{ badge('By ' ~ c.appeal_deadline.strftime('%d %b %Y'), 'info') }}</div>
+  <details class="card-body"><summary class="btn btn-ghost btn-sm">I want to appeal</summary>
+  <form method="post" action="{{ url_for('relations.my_appeal', cid=c.id) }}" enctype="multipart/form-data" class="form" novalidate style="margin-top:var(--space-3)">
+    {{ appeal_form.csrf_token }}
+    {{ field(appeal_form.grounds, rows=5, hint="Explain why you think the decision is wrong or unfair — for example new evidence, a procedural problem, or a sanction that is too severe.") }}
+    {{ field(appeal_form.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx") }}
+    <div><button class="btn btn-primary" type="submit" data-confirm="Your appeal will be heard by someone who wasn't involved in the decision." data-confirm-title="Lodge your appeal?">Lodge appeal</button></div>
+  </form></details></section>
+{% endif %}
+
+<section class="card"><div class="card-header"><h2>What has happened</h2></div>
+  {% if c.kind == 'grievance' %}<div class="card-body"><h3 class="small muted">What you told us</h3>{{ c.summary|paragraphs }}{% if c.desired_outcome %}<h3 class="small muted">What would put it right</h3>{{ c.desired_outcome|paragraphs }}{% endif %}</div>{% endif %}
+  {{ timeline(c, events, own=True) }}
+</section>
+
+{% if c.kind == 'grievance' and c.status in ('open', 'investigation', 'hearing') %}
+<section class="card"><div class="card-body">
+  <form method="post" action="{{ url_for('relations.my_withdraw', cid=c.id) }}" class="approval-decline" data-confirm="HR will stop work on it. You can raise a new grievance later." data-confirm-title="Withdraw your grievance?">{{ post_form.csrf_token }}
+    <input type="text" name="reason" required maxlength="2000" placeholder="Why are you withdrawing it?" aria-label="Reason for withdrawing" style="flex:1">
+    <button class="btn btn-ghost btn-sm" type="submit">Withdraw grievance</button></form>
+</div></section>{% endif %}
+{% endblock %}

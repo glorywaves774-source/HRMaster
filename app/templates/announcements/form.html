@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit announcement' if ann else 'New announcement' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Announcements', url_for('announcements.index')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1>{% if ann and ann.status == 'published' %}<p>Already published: edits show immediately; people are not notified again.</p>{% endif %}</div></div>
+<form method="post" class="card" style="max-width:860px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.title) }}
+    {{ field(form.body, rows=10, hint="Plain text. Leave a blank line between paragraphs.") }}
+    <div class="form-grid">{{ field(form.category) }}{{ field(form.department_id, hint="A department includes its sub-departments.") }}{{ field(form.expires_on, hint="Optional. It disappears from people's lists after this date.") }}</div>
+    <label class="checkbox">{{ form.pinned() }} {{ form.pinned.label.text }}</label>
+    <label class="checkbox">{{ form.requires_ack() }} {{ form.requires_ack.label.text }} <span class="small muted">— useful for policies</span></label>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('announcements.show', ann_id=ann.id) if ann else url_for('announcements.index') }}">Cancel</a>
+    <button class="btn btn-secondary" type="submit">{{ 'Save' if ann and ann.status == 'published' else 'Save draft' }}</button>
+    {% if not ann or ann.status != 'published' %}<button class="btn btn-primary" type="submit" name="publish" value="1">{{ icon('send', 'icon-sm') }}Publish now</button>{% endif %}</div>
+</form>
+{% endblock %}

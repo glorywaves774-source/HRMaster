@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs with context %}
+{% block title %}{{ 'Edit grade' if grade else 'New grade' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Job grades', url_for('structure.grades')), (grade.code if grade else 'New grade', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit grade ' ~ grade.code if grade else 'New job grade' }}</h1></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.code, required=True, placeholder="e.g. GS-7", style="text-transform:uppercase") }}{{ field(form.name, required=True, placeholder="e.g. Senior Officer") }}{{ field(form.level, hint="Higher number = more senior. Used to order grades.", inputmode="numeric") }}</div>
+    {% if 'min_salary' in form %}
+    <div class="form-grid">{{ field(form.min_salary, inputmode="decimal") }}{{ field(form.max_salary, inputmode="decimal") }}</div>
+    <p class="small muted mb-0">{{ icon('lock', 'icon-sm') }} Salary bands are visible only to roles with restricted-data access. Employees paid outside their grade band are flagged on their profile.</p>
+    {% endif %}
+    {{ field(form.description, rows=2) }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('structure.grades') }}">Cancel</a><button class="btn btn-primary" type="submit">Save grade</button></div>
+</form>
+{% endblock %}

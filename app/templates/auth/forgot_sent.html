@@ -1,0 +1,10 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Check your e-mail{% endblock %}
+{% block content %}
+<div class="stat-icon teal" style="width:48px;height:48px;margin-bottom:var(--space-4)">{{ icon('mail-check') }}</div>
+<h1>Check your e-mail</h1>
+<p class="lead">If <strong>{{ email }}</strong> belongs to an HRMaster+ account, a reset link is on its way. It works once and expires in {{ config.PASSWORD_RESET_MINUTES }} minutes.</p>
+<p class="muted small">Nothing after a few minutes? Check your spam folder, or ask your HR administrator to send you a new invitation.</p>
+<p class="auth-alt"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+{% endblock %}

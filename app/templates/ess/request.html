@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% block title %}{{ req.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('My requests', url_for('ess.requests')), (req.title, None)]) }}
+<div class="page-header">
+  <div><h1>{{ req.title }}</h1><p>Sent {{ req.created_at|dt }}{% if req.reference %} · reference <span class="mono">{{ req.reference }}</span>{% endif %}</p></div>
+  <div class="page-actions">{{ badge(req_labels[req.status], req_tones[req.status]) }}
+    {% if req.status == 'open' %}{{ post_button(url_for('ess.cancel_request', req_id=req.id), 'Cancel request', 'x', 'btn-ghost', confirm='HR will no longer see this request.', confirm_title='Cancel request?') }}{% endif %}</div>
+</div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>{% if req.status == 'completed' %}Ready{% elif req.status == 'open' %}With HR{% else %}{{ req_labels[req.status] }}{% endif %}</h2></div>
+    <div class="card-body">
+      {% if req.status == 'open' %}<p class="muted">HR has your request. You'll get a notification when it's done.</p>{% endif %}
+      {% if req.letter %}
+        <p>Your letter <span class="mono">{{ req.reference }}</span> was issued on {{ req.letter.issued }} by {{ req.letter.signatory_name }}.</p>
+        <a class="btn btn-primary" href="{{ url_for('ess.letter', req_id=req.id) }}">{{ icon('file-text', 'icon-sm') }}View and print letter</a>
+      {% endif %}
+      {% if req.response %}<div class="response-box"><p class="small muted">{{ 'Reason' if req.status == 'declined' else 'Response' }} from {{ req.handled_by.full_name if req.handled_by else 'HR' }} · {{ req.completed_at|dt }}</p>{{ req.response|paragraphs }}</div>{% endif %}
+      {% if req.response_file %}<a class="btn btn-secondary" href="{{ url_for('ess.request_attachment', req_id=req.id) }}">{{ icon('download', 'icon-sm') }}{{ req.response_file.filename }}</a>{% endif %}
+    </div>
+  </section>
+  <aside><section class="card"><div class="card-header"><h3>Your request</h3></div><div class="card-body"><dl class="kv" style="grid-template-columns:auto 1fr">
+    <dt>Type</dt><dd>{{ req.kind_label }}</dd>
+    {% if req.addressee %}<dt>To</dt><dd>{{ req.addressee }}</dd>{% endif %}
+    {% if req.purpose %}<dt>Purpose</dt><dd>{{ req.purpose }}</dd>{% endif %}
+    {% if req.details %}<dt>Details</dt><dd>{{ req.details }}</dd>{% endif %}
+  </dl></div></section></aside>
+</div>
+{% endblock %}

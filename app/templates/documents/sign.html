@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, breadcrumbs with context %}
+{% from "documents/_macros.html" import sig_badge with context %}
+{% block title %}Sign · {{ r.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('My letters', url_for('documents.my_letters')), (r.title, None)]) }}
+<div class="page-header"><div><h1>{{ r.title }}</h1><p>Sent by {{ r.requested_by.full_name if r.requested_by else 'HR' }} on {{ r.requested_at|localtime('%d %b %Y') }}</p><div style="margin-top:var(--space-2)">{{ sig_badge(r) }}</div></div></div>
+{% if r.message %}<div class="alert alert-info">{{ icon('message-square') }}<div>{{ r.message }}</div></div>{% endif %}
+<section class="card"><div class="card-body flex gap-2 items-center" style="flex-wrap:wrap;justify-content:space-between">
+  <span><strong>Step 1.</strong> Read the document carefully.</span>
+  {% if r.letter %}<a class="btn btn-secondary" href="{{ url_for('documents.my_letter', lid=r.letter_id) }}" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}Open the letter</a>
+  {% else %}<a class="btn btn-secondary" href="{{ url_for('documents.my_sign_document', sid=r.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}Open the document</a>{% endif %}
+</div></section>
+{% if r.effective_status == 'pending' %}
+<section class="card sign-card"><div class="card-header"><h2>{{ icon('pen-line') }} Step 2. Sign</h2>{{ badge('By ' ~ r.expires_on.strftime('%d %b %Y'), 'warning', False) }}</div>
+  <form method="post" action="{{ url_for('documents.my_sign_post', sid=r.id) }}" class="card-body form" novalidate autocomplete="off">
+    {{ form.csrf_token }}
+    <label class="checkbox sign-agree">{{ form.agree() }} {{ form.agree.label.text }}</label>
+    {% for e in form.agree.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}
+    <div class="form-grid">{{ field(form.typed_name, placeholder=r.employee.full_name, hint="As it appears on your record: " ~ r.employee.full_name, autocomplete="off") }}{{ field(form.password, autocomplete="current-password", hint="Confirms it's really you.") }}</div>
+    <p class="small muted" style="margin:0">Your electronic signature has the same effect as signing on paper. We record the date and time, the document's fingerprint and your browser. Only you can sign this — HR cannot sign on your behalf.</p>
+    <div><button class="btn btn-primary" type="submit">{{ icon('pen-line', 'icon-sm') }}Sign electronically</button></div>
+  </form></section>
+<section class="card"><details class="card-body"><summary class="small">I don't want to sign this</summary>
+  <form method="post" action="{{ url_for('documents.my_decline', sid=r.id) }}" class="approval-decline" style="margin-top:var(--space-3)" data-confirm="HR will be told you declined, with your reason." data-confirm-title="Decline to sign?">{{ post_form.csrf_token }}
+    <input type="text" name="reason" required maxlength="1000" placeholder="Tell HR why" aria-label="Reason for declining" style="flex:1"><button class="btn btn-ghost btn-sm" type="submit">Decline</button></form></details></section>
+{% elif r.status == 'signed' %}
+<section class="card"><div class="card-body"><p style="margin:0">{{ icon('badge-check', 'icon-sm') }} You signed this as <strong>{{ r.signer_name }}</strong> on {{ r.signed_at|localtime('%d %b %Y at %H:%M') }}. Document fingerprint <span class="mono">{{ r.document_sha256[:16] }}…</span></p></div></section>
+{% elif r.status == 'declined' %}<div class="alert alert-info">{{ icon('info') }}<div>You declined to sign: {{ r.decline_reason }}</div></div>
+{% else %}<div class="alert alert-info">{{ icon('info') }}<div>This request is {{ r.status_label|lower }}{% if r.decline_reason and r.status == 'cancelled' %}: {{ r.decline_reason }}{% endif %}.</div></div>{% endif %}
+{% endblock %}

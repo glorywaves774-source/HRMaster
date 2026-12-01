@@ -1,0 +1,17 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import field, password_field, icon with context %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>Welcome back</h1>
+<p class="lead">Sign in to your HRMaster+ workspace.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ icon('circle-alert') }}<p>{{ error }}</p></div>{% endif %}
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.email, autocomplete="email", autofocus=True, placeholder="you@organization.com") }}
+  {{ password_field(form.password) }}
+  <div class="auth-row"><label class="checkbox">{{ form.remember() }} {{ form.remember.label.text }}</label>
+    <a class="small" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a></div>
+  <button type="submit" class="btn btn-primary btn-lg btn-block">Sign in</button>
+</form>
+<p class="auth-alt">New to HRMaster+? <a href="{{ url_for('auth.register') }}">Create your organization</a></p>
+{% endblock %}

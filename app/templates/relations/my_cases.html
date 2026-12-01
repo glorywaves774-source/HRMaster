@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "relations/_macros.html" import status_badge, outcome_badge with context %}
+{% block title %}Grievances and cases{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Grievances and cases</h1><p>Raise a concern with HR in confidence, and follow any case that concerns you.</p></div>
+  <div class="page-actions">{% if team %}<a class="btn btn-secondary" href="{{ url_for('relations.report_incident') }}">{{ icon('flag', 'icon-sm') }}Report a conduct issue</a>{% endif %}
+    <a class="btn btn-primary" href="{{ url_for('relations.raise_grievance') }}">{{ icon('message-square-warning', 'icon-sm') }}Raise a grievance</a></div></div>
+<section class="card">
+  {% if items %}<ul class="list">{% for c in items %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><a href="{{ url_for('relations.my_case', cid=c.id) }}"><strong>{{ c.title }}</strong></a>
+      <div class="meta"><span class="mono">{{ c.reference }}</span> · {{ c.kind_label }} · {{ c.created_at|localtime('%d %b %Y') }}</div>
+      {% if c.status == 'query' and not c.query_responded_at %}<div class="small" style="color:var(--warning)">{{ icon('mail', 'icon-sm') }} Your response is due by {{ c.query_due.strftime('%d %b %Y') }}</div>{% endif %}
+      {% if c.can_appeal %}<div class="small muted">You may appeal until {{ c.appeal_deadline.strftime('%d %b %Y') }}</div>{% endif %}</div>
+      {{ status_badge(c) }}{{ outcome_badge(c) }}</li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('shield-check', 'Nothing here', 'If something at work is worrying you, you can raise a grievance. Only HR staff handling it will see it — the person it is about never will.') }}{% endif %}
+</section>
+<section class="card"><div class="card-body small muted">{{ icon('lock', 'icon-sm') }} Grievances are confidential. They are handled by HR, and anyone you complain about can't see them. You won't be treated unfairly for raising a genuine concern.</div></section>
+{% endblock %}

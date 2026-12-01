@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}My interviews{% endblock %}
+{% macro row(i, cta) -%}
+<li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('calendar-check', 'icon-sm') }}</span>
+  <div style="flex:1;min-width:200px"><a href="{{ url_for('recruitment.interview', interview_id=i.id) }}"><strong>{{ i.application.candidate.full_name }}</strong></a>
+    <div class="meta">{{ i.title }} · {{ i.application.vacancy.title }} · {{ i.scheduled_at|dt }} · {{ i.mode_label }}{% if i.location %} · {{ i.location }}{% endif %}</div></div>
+  <a class="btn {{ 'btn-primary' if cta == 'Score now' else 'btn-secondary' }} btn-sm" href="{{ url_for('recruitment.interview', interview_id=i.id) }}">{{ cta }}</a></li>
+{%- endmacro %}
+{% block content %}
+<div class="page-header"><div><h1>My interviews</h1><p>Interviews where you're on the panel.</p></div></div>
+{% if to_score %}<section class="card"><div class="card-header"><h2>Waiting for your score</h2>{{ badge(to_score|length ~ '', 'warning') }}</div><ul class="list">{% for i in to_score %}{{ row(i, 'Score now') }}{% endfor %}</ul></section>{% endif %}
+<section class="card"><div class="card-header"><h2>Upcoming</h2></div>
+  {% if upcoming %}<ul class="list">{% for i in upcoming %}{{ row(i, 'Open') }}{% endfor %}</ul>
+  {% else %}{{ empty_state('calendar-check', 'No upcoming interviews', 'When you are added to an interview panel it appears here.') }}{% endif %}</section>
+{% endblock %}

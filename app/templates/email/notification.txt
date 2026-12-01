@@ -1,0 +1,11 @@
+{{ heading }}
+{% for line in lines %}
+{{ line }}
+{% endfor %}
+{% if url %}
+{{ link_label or 'Open in HRMaster+' }}: {{ url }}
+{% endif %}
+--
+{{ org_name }} · sent by HRMaster+
+{% if prefs_url and not locked %}You get these e-mails for "{{ category_label }}". Change what you receive: {{ prefs_url }}{% else %}This is an account e-mail and cannot be switched off.{% endif %}
+If you were not expecting this message, you can ignore it.

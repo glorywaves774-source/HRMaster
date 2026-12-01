@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, post_button with context %}
+{% block title %}{{ d.event }} delivery{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index')), ('Webhook endpoint', url_for('integrations.webhook', wid=ep.id)), (d.event, None)]) }}
+<div class="page-header"><div><h1 class="mono">{{ d.event }}</h1><p>Event <span class="mono">{{ d.event_id }}</span> · delivery #{{ d.id }}</p></div>
+  {% if d.status != 'queued' and ep.active %}<div class="page-actions">{{ post_button(url_for('integrations.redeliver', did=d.id), 'Resend', 'rotate-cw', 'btn-secondary') }}</div>{% endif %}</div>
+<div class="grid grid-main-aside">
+  <section class="card"><div class="card-header"><h2>Payload</h2></div>
+    <div class="card-body"><pre class="code-block">{{ payload }}</pre></div></section>
+  <aside class="card"><div class="card-header"><h3>Result</h3></div>
+    <div class="card-body"><dl class="kv kv-narrow">
+      <dt>Status</dt><dd>{% if d.status == 'delivered' %}{{ badge('Delivered', 'success') }}{% elif d.status == 'failed' %}{{ badge('Failed', 'danger') }}{% else %}{{ badge('Waiting', 'info') }}{% endif %}</dd>
+      <dt>Created</dt><dd>{{ d.created_at|dt }}</dd>
+      <dt>Attempts</dt><dd>{{ d.attempts }}</dd>
+      {% if d.delivered_at %}<dt>Delivered</dt><dd>{{ d.delivered_at|dt }}</dd>{% endif %}
+      {% if d.next_attempt_at and d.status == 'queued' %}<dt>Next try</dt><dd>{{ d.next_attempt_at|dt }}</dd>{% endif %}
+      <dt>Response</dt><dd>{{ ('HTTP ' ~ d.last_status_code) if d.last_status_code else '—' }}{% if d.duration_ms is not none %} · {{ d.duration_ms }} ms{% endif %}</dd>
+      {% if d.last_error %}<dt>Error</dt><dd>{{ d.last_error }}</dd>{% endif %}
+    </dl>
+    {% if d.last_response %}<p class="small muted">Response body (first 500 characters)</p><pre class="code-block">{{ d.last_response }}</pre>{% endif %}</div></aside>
+</div>
+{% endblock %}

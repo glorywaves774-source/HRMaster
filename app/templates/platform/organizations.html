@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, status_badge, pagination, empty_state with context %}
+{% block title %}Organizations{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Organizations</h1><p>All tenant workspaces on HRMaster+.</p></div></div>
+<section class="card">
+  <form class="table-toolbar" method="get" role="search">
+    <div class="search">{{ icon('search', 'icon-sm') }}<input type="search" name="q" value="{{ q }}" placeholder="Search name or workspace ID" aria-label="Search organizations"></div>
+    <select name="status" data-autosubmit aria-label="Filter by status">
+      <option value="">Any status</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+    </select>
+    {% if q or status %}<a class="btn btn-ghost btn-sm" href="{{ url_for('platform.organizations') }}">Clear</a>{% endif %}
+  </form>
+  {% if page.items %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Organization</th><th>Type</th><th>Plan</th><th>Status</th><th class="num">Users</th><th>Created</th></tr></thead>
+    <tbody>{% for o in page.items %}
+      <tr>
+        <td class="cell-primary"><a href="{{ url_for('platform.organization', org_id=o.id) }}"><strong>{{ o.name }}</strong></a><div class="small muted">{{ o.slug }}</div></td>
+        <td data-label="Type">{{ o.type_label }}</td>
+        <td data-label="Plan">{{ o.plan_info.name }}</td>
+        <td data-label="Status">{{ status_badge(o.status) }}</td>
+        <td data-label="Users" class="num">{{ counts.get(o.id, 0) }}</td>
+        <td data-label="Created" class="small muted">{{ o.created_at|date }}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  {{ pagination(page, 'platform.organizations') }}
+  {% else %}{{ empty_state('building-2', 'No organizations found', 'Try a different search or filter.') }}{% endif %}
+</section>
+{% endblock %}

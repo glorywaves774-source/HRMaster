@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Policies and handbook', url_for('documents.my_library')), (doc.title, None)]) }}
+{% set v = doc.current_version %}
+<div class="page-header"><div><h1>{{ doc.title }}</h1><p>{{ doc.category.name }} · version {{ v.number }}{% if v.effective_date %} · effective {{ v.effective_date.strftime('%d %b %Y') }}{% endif %}</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('documents.version_file', did=doc.id, vid=v.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('eye', 'icon-sm') }}Read it</a>
+    <a class="btn btn-ghost" href="{{ url_for('documents.version_file', did=doc.id, vid=v.id) }}">{{ icon('download', 'icon-sm') }}Download</a></div></div>
+{% if doc.description %}<section class="card"><div class="card-body">{{ doc.description|paragraphs }}{% if v.notes and v.number > 1 %}<p class="small muted"><strong>What changed in version {{ v.number }}:</strong> {{ v.notes }}</p>{% endif %}</div></section>{% endif %}
+{% set v = doc.current_version %}
+{% if v and (v.ai_summary or (assistant_available() and v.text_status == 'ok')) %}
+<section class="card" id="summary"><div class="card-header wrap-header"><h2>{{ icon('sparkles', 'icon-sm') }} Summary</h2>{% if v.ai_summary %}<span class="small muted">AI-generated from version {{ v.number }} — the document itself is what counts</span>{% endif %}</div>
+  <div class="card-body">{% if v.ai_summary %}{{ v.ai_summary|paragraphs }}{% else %}
+    <form method="post" action="{{ url_for('assistant.summarize', did=doc.id) }}" class="inline-form">{{ post_form.csrf_token }}<input type="hidden" name="from" value="me">
+      <button class="btn btn-secondary btn-sm" type="submit">{{ icon('sparkles', 'icon-sm') }}Summarise with AI</button></form>
+    <span class="small muted">A short plain-language summary of the main points.</span>{% endif %}</div>
+</section>{% endif %}
+{% if doc.requires_acknowledgement %}
+<section class="card action-card"><div class="card-body">
+  {% if ack %}<p style="margin:0">{{ icon('check-check', 'icon-sm') }} You acknowledged version {{ v.number }} on {{ ack.acknowledged_at|localtime('%d %b %Y at %H:%M') }}.</p>
+  {% else %}<p style="margin-top:0">Please read the document, then confirm. Your confirmation is recorded with the date and version.</p>
+    {{ post_button(url_for('documents.my_acknowledge', did=doc.id), 'I have read and understood this document', 'check', 'btn-primary', confirm='You confirm you have read version ' ~ v.number ~ ' of ' ~ doc.title ~ '.', confirm_title='Acknowledge?') }}{% endif %}
+</div></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit provider' if provider else 'Add training provider' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Programmes', url_for('training.programmes')), ('Providers', url_for('training.providers')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+<form method="post" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form"><div class="form-grid">
+    {{ field(form.name, cls="span-2") }}{{ field(form.kind) }}{{ field(form.accreditation, placeholder="e.g. CTVET accredited") }}
+    {{ field(form.contact_name) }}{{ field(form.email, type="email") }}{{ field(form.phone, inputmode="tel") }}{{ field(form.website, placeholder="https://") }}
+    {{ field(form.notes, cls="span-2", rows=2) }}
+  </div></div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('training.providers') }}">Cancel</a><button class="btn btn-primary" type="submit">Save provider</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Link expired{% endblock %}
+{% block content %}
+<div class="stat-icon" style="width:48px;height:48px;margin-bottom:var(--space-4)">{{ icon('link-2-off') }}</div>
+<h1>This link no longer works</h1>
+<p class="lead">Password reset links work once and expire after {{ config.PASSWORD_RESET_MINUTES }} minutes.</p>
+<a class="btn btn-primary btn-lg btn-block" href="{{ url_for('auth.forgot_password') }}">Send a new link</a>
+<p class="auth-alt"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+{% endblock %}

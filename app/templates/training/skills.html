@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field with context %}
+{% block title %}Skills inventory{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Skills inventory</h1><p>Find who has a skill. Skills come from completed training and from manager or HR assessment.</p></div></div>
+<div class="grid grid-main-aside">
+<div>
+<section class="card"><form method="get" class="card-body skill-search" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search a skill, e.g. Excel" aria-label="Skill">
+  <select name="level" class="input-sm" aria-label="Minimum level">{% for v, l in skill_levels %}<option value="{{ v }}" {% if min_level == v %}selected{% endif %}>{{ l }} or above</option>{% endfor %}</select>
+  <button class="btn btn-secondary" type="submit">{{ icon('search', 'icon-sm') }}Search</button></form>
+  {% if catalogue %}<div class="card-body chip-row" style="padding-top:0">{% for name, n in catalogue %}<a class="chip {% if q|lower == name|lower %}active{% endif %}" href="{{ url_for('training.skills', q=name) }}">{{ name }} <span class="meta">{{ n }}</span></a>{% endfor %}</div>{% endif %}
+</section>
+<section class="card">
+  {% if rows %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Skill</th><th>Employee</th><th>Level</th><th>Source</th></tr></thead><tbody>
+  {% for k in rows %}<tr><td data-label="Skill"><strong>{{ k.skill }}</strong></td>
+    <td data-label="Employee"><a href="{{ url_for('employees.show', employee_id=k.employee_id) }}">{{ k.employee.full_name }}</a><div class="meta">{{ k.employee.department.name if k.employee.department else '' }}</div></td>
+    <td data-label="Level"><span class="skill-level l{{ k.level }}">{{ k.level_label }}</span></td>
+    <td data-label="Source"><span class="small">{{ {'training': 'Training', 'manager': 'Assessed', 'self': 'Self-declared'}[k.source] }}</span>{% if k.note %}<div class="meta">{{ k.note }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('sparkles', 'No matching skills' if q else 'No skills recorded yet', 'Try another search.' if q else 'Complete a programme that lists skills, or record one here.') }}{% endif %}
+</section>
+</div>
+<section class="card"><div class="card-header"><h3>Record a skill</h3></div>
+  <form method="post" class="card-body form" novalidate>{{ form.csrf_token }}
+    {{ field(form.employee_id) }}{{ field(form.skill, placeholder="e.g. Forklift operation", list="skill-names") }}{{ field(form.level) }}{{ field(form.note, placeholder="How assessed (optional)") }}
+    <datalist id="skill-names">{% for name, n in catalogue %}<option value="{{ name }}">{% endfor %}</datalist>
+    <div><button class="btn btn-primary" type="submit">Save skill</button></div></form></section>
+</div>
+{% endblock %}

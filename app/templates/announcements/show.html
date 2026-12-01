@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% block title %}{{ ann.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Announcements', url_for('announcements.index')), (ann.title, None)]) }}
+<div class="grid {% if stats %}grid-main-aside{% endif %}">
+  <article class="card announcement">
+    <div class="card-body">
+      <div class="flex gap-2 items-center" style="flex-wrap:wrap">{{ badge(category_labels[ann.category], category_tones[ann.category]) }}{% if ann.pinned %}{{ badge('Pinned', 'neutral', False) }}{% endif %}{% if ann.status != 'published' %}{{ badge(ann.status|capitalize, 'warning') }}{% endif %}</div>
+      <h1 class="announcement-title">{{ ann.title }}</h1>
+      <p class="small muted">{% if ann.published_at %}{{ ann.published_at|dt }}{% if ann.published_by %} · {{ ann.published_by.full_name }}{% endif %}{% endif %} · {{ ann.department.name if ann.department else 'Everyone' }}</p>
+      <div class="announcement-body">{{ ann.body|paragraphs }}</div>
+      {% if ann.requires_ack and ann.status == 'published' and read %}
+      <div class="ack-box">
+        {% if read.acknowledged_at %}<p>{{ icon('check-check', 'icon-sm') }} You acknowledged this on {{ read.acknowledged_at|dt }}.</p>
+        {% else %}<p><strong>Please confirm you have read and understood this announcement.</strong></p>
+        <form method="post" action="{{ url_for('announcements.acknowledge', ann_id=ann.id) }}">{{ post.csrf_token }}<button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}I have read this</button></form>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% if stats %}
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Manage</h3></div>
+      <div class="card-body run-actions">
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('announcements.edit', ann_id=ann.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+        {% if ann.status != 'published' %}{{ post_button(url_for('announcements.change_status', ann_id=ann.id, action='publish'), 'Publish', 'send', 'btn-primary btn-sm', confirm='Everyone in the audience will be notified.', confirm_title='Publish announcement?') }}{% endif %}
+        {% if ann.status == 'published' %}{{ post_button(url_for('announcements.change_status', ann_id=ann.id, action='archive'), 'Archive', 'archive', 'btn-ghost btn-sm', confirm='It will no longer be shown to employees.', confirm_title='Archive announcement?') }}{% endif %}
+      </div>
+    </section>
+    {% if ann.status != 'draft' %}
+    <section class="card">
+      <div class="card-header"><h3>Reach</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>Audience (users)</dt><dd>{{ stats.audience }}</dd>
+        <dt>Read</dt><dd>{{ stats.read }}</dd>
+        {% if ann.requires_ack %}<dt>Acknowledged</dt><dd>{{ stats.acknowledged }}</dd>{% endif %}
+      </dl>
+      {% if ann.requires_ack and stats.pending_ack %}<p class="small muted" style="margin-top:var(--space-3)">Not yet acknowledged: {{ stats.pending_ack[:12]|map(attribute='full_name')|join(', ') }}{% if stats.pending_ack|length > 12 %} and {{ stats.pending_ack|length - 12 }} more{% endif %}</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

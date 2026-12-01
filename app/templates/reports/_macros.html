@@ -1,0 +1,59 @@
+{% from "components/macros.html" import icon with context %}
+
+{% macro kpis(r) -%}
+<div class="kpi-grid">
+  {% for k in r.kpis %}
+  <div class="card stat-card kpi">
+    <span class="stat-label">{{ k.label }}</span>
+    <div class="stat-value"{% if k.fmt == 'money' %} title="{{ report_fmt(k.value, 'money') }}"{% endif %}>{{ report_fmt(k.value, 'money_kpi' if k.fmt == 'money' else k.fmt) }}</div>
+    {% if k.hint %}<div class="stat-meta">{{ k.hint }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro chart_height(c) -%}
+{%- if c.horizontal -%}{{ [160, c.labels|length * (34 if c.series|length == 1 or c.stacked else 50) + 56]|max }}{%- else -%}260{%- endif -%}
+{%- endmacro %}
+
+{% macro data_table(c) -%}
+<div class="table-wrap"><table class="table table-compact">
+  <thead><tr><th scope="col">{{ 'Category' if c.horizontal else 'Period' if c.kind == 'line' else '' }}</th>{% for s in c.series %}<th scope="col" class="num">{{ s.name }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for lb in c.labels %}{% set i = loop.index0 %}<tr><th scope="row">{{ lb }}</th>{% for s in c.series %}<td class="num">{{ report_fmt(s['values'][i], c.fmt) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{%- endmacro %}
+
+{% macro chart_card(c, printing=False) -%}
+{% set has_data = c.labels and (c.series | map(attribute='values') | map('select') | map('list') | select | list) %}
+<section class="card chart-card">
+  <div class="card-header"><div><h2>{{ c.title }}</h2>{% if c.note %}<p class="small muted chart-note">{{ c.note }}</p>{% endif %}</div></div>
+  <div class="card-body">
+    {% if has_data %}
+    {% if c.series|length > 1 %}
+    <ul class="chart-legend" aria-label="Legend">{% for s in c.series %}<li><span class="swatch" data-slot="{{ s.slot if s.slot is defined else loop.index }}"></span>{{ s.name }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="chart-box" style="height:{{ chart_height(c) }}px">
+      <canvas data-chart='{{ c|tojson }}' role="img" aria-label="{{ c.title }} — chart; the same figures are in the data table below"></canvas>
+    </div>
+    {% if printing %}{{ data_table(c) }}{% else %}
+    <details class="chart-data"><summary>{{ icon('table', 'icon-sm') }}Show data table</summary>{{ data_table(c) }}</details>
+    {% endif %}
+    {% else %}
+    <p class="muted small chart-empty">{{ icon('chart-column', 'icon-sm') }}No data for this period.</p>
+    {% endif %}
+  </div>
+</section>
+{%- endmacro %}
+
+{% macro result_table(t) -%}
+<section class="card">
+  <div class="card-header"><div><h2>{{ t.title }}</h2>{% if t.note %}<p class="small muted chart-note">{{ t.note }}</p>{% endif %}</div><span class="muted small">{{ t.rows|length }} row{{ '' if t.rows|length == 1 else 's' }}</span></div>
+  {% if t.rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr>{% for c in t.columns %}<th scope="col" class="{{ 'num' if c.fmt not in ('text', 'date') }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in t.rows %}<tr>{% for c in t.columns %}<td class="{{ 'num' if c.fmt not in ('text', 'date') }}">{{ report_fmt(row[c.key], row.fmt if c.fmt == 'money_or_pct' else c.fmt) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    {% if t.total %}<tfoot><tr>{% for c in t.columns %}<td class="{{ 'num' if c.fmt not in ('text', 'date') }}">{% if loop.first %}<strong>{{ t.total[c.key] }}</strong>{% else %}<strong>{{ report_fmt(t.total[c.key], c.fmt) }}</strong>{% endif %}</td>{% endfor %}</tr></tfoot>{% endif %}
+  </table></div>
+  {% else %}<div class="card-body small muted">Nothing to show for this period.</div>{% endif %}
+</section>
+{%- endmacro %}

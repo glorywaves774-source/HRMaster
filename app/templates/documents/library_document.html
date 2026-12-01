@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs with context %}
+{% from "documents/_macros.html" import ack_bar with context %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Library', url_for('documents.library')), (doc.title, None)]) }}
+{% set v = doc.current_version %}
+<div class="page-header">
+  <div><h1>{{ doc.title }} {% if doc.status == 'archived' %}{{ badge('Archived', 'neutral') }}{% endif %}</h1>
+    <p>{{ doc.category.name }} · version {{ v.number if v else '—' }} · {{ doc.audience_label }}{% if doc.audience == 'departments' %}: {% for i in doc.department_ids or [] %}{{ depts.get(i, '') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p></div>
+  <div class="page-actions">
+    {% if v %}<a class="btn btn-secondary" href="{{ url_for('documents.version_file', did=doc.id, vid=v.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('eye', 'icon-sm') }}Open</a>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('documents.edit_document', did=doc.id) }}">{{ icon('pencil', 'icon-sm') }}Edit details</a>
+    {% if doc.status == 'active' %}{{ post_button(url_for('documents.document_status', did=doc.id, op='archive'), 'Archive', 'archive', 'btn-ghost', confirm='Employees will no longer see it. Versions and acknowledgements are kept.', confirm_title='Archive ' ~ doc.title ~ '?') }}
+    {% else %}{{ post_button(url_for('documents.document_status', did=doc.id, op='restore'), 'Restore', 'rotate-ccw', 'btn-secondary') }}{% endif %}
+  </div>
+</div>
+{% if doc.review_due %}<div class="alert alert-warning">{{ icon('calendar-clock') }}<div>This document was due for review on {{ doc.review_date.strftime('%d %b %Y') }}. Publish a new version or update the review date.</div></div>{% endif %}
+<div class="grid grid-main-aside">
+<div>
+  {% if doc.description %}<section class="card"><div class="card-body">{{ doc.description|paragraphs }}</div></section>{% endif %}
+{% set v = doc.current_version %}
+{% if v and (v.ai_summary or (assistant_available() and v.text_status == 'ok')) %}
+<section class="card" id="summary"><div class="card-header wrap-header"><h2>{{ icon('sparkles', 'icon-sm') }} Summary</h2>{% if v.ai_summary %}<span class="small muted">AI-generated from version {{ v.number }} — the document itself is what counts</span>{% endif %}</div>
+  <div class="card-body">{% if v.ai_summary %}{{ v.ai_summary|paragraphs }}{% else %}
+    <form method="post" action="{{ url_for('assistant.summarize', did=doc.id) }}" class="inline-form">{{ post_form.csrf_token }}<input type="hidden" name="from" value="hr">
+      <button class="btn btn-secondary btn-sm" type="submit">{{ icon('sparkles', 'icon-sm') }}Summarise with AI</button></form>
+    <span class="small muted">A short plain-language summary of the main points.</span>{% endif %}</div>
+</section>{% endif %}
+  {% if stats %}<section class="card"><div class="card-header"><h2>Acknowledgements · version {{ v.number }}</h2>
+      {% if stats.pending and doc.status == 'active' %}{{ post_button(url_for('documents.remind_acknowledgements', did=doc.id), 'Remind ' ~ stats.pending|length ~ ' pending', 'bell', 'btn-secondary btn-sm') }}{% endif %}</div>
+    <div class="card-body flex gap-2 items-center">{{ ack_bar(stats) }}</div>
+    {% if stats.pending %}<details class="card-body" style="padding-top:0"><summary class="small">{{ stats.pending|length }} still to acknowledge</summary>
+      <ul class="list">{% for e in stats.pending %}<li class="list-item"><span>{{ e.full_name }}</span><span class="meta">{{ e.department.name if e.department else '' }}{% if not e.user %} · no login — needs a paper copy{% endif %}</span></li>{% endfor %}</ul></details>{% endif %}
+  </section>{% endif %}
+  <section class="card"><div class="card-header"><h2>Versions</h2></div>
+    <ul class="list">{% for x in versions %}
+      <li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span><div style="flex:1;min-width:200px"><strong>Version {{ x.number }}</strong> {% if x.id == doc.current_version_id %}{{ badge('Current', 'success', False) }}{% endif %}
+        <div class="meta">{% if x.id == doc.current_version_id and x.text_status %}<span title="Whether the HR assistant can read this version">{{ icon('bot', 'icon-sm') }} {{ {'ok': 'readable by the assistant', 'empty': 'no text found (scanned?)', 'unsupported': 'not readable by the assistant', 'error': 'could not be read'}[x.text_status] }}</span> · {% endif %}{{ x.notes or '' }}{% if x.effective_date %} · effective {{ x.effective_date.strftime('%d %b %Y') }}{% endif %} · {{ x.uploaded_by.full_name if x.uploaded_by else '' }} · {{ x.created_at|localtime('%d %b %Y') }} · {{ x.acknowledgements.count() }} acknowledgement{{ 's' if x.acknowledgements.count() != 1 }}</div></div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('documents.version_file', did=doc.id, vid=x.id) }}">{{ icon('download', 'icon-sm') }}{{ x.file.filename }}</a></li>
+    {% endfor %}</ul></section>
+</div>
+{% if doc.status == 'active' %}<section class="card"><div class="card-header"><h3>Publish a new version</h3></div>
+  <form method="post" action="{{ url_for('documents.add_version', did=doc.id) }}" enctype="multipart/form-data" class="card-body form" novalidate>
+    {{ version_form.csrf_token }}
+    {{ field(version_form.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx") }}
+    {{ field(version_form.notes, placeholder="e.g. Paternity leave increased to 5 days") }}
+    {{ field(version_form.effective_date) }}
+    {% if doc.requires_acknowledgement %}<p class="small muted" style="margin:0">Everyone in the audience will be asked to acknowledge the new version.</p>{% endif %}
+    <div><button class="btn btn-primary btn-sm" type="submit">Publish version {{ (v.number + 1) if v else 1 }}</button></div>
+  </form></section>{% endif %}
+</div>
+{% endblock %}

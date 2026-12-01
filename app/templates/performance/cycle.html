@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Appraisal cycles', url_for('performance.cycles')), (c.name, None)]) }}
+<div class="page-header">
+  <div><h1>{{ c.name }} {{ badge(c.status_label, {'draft': 'neutral', 'active': 'info', 'closed': 'success'}[c.status]) }}</h1>
+    <p>{{ c.period_start.strftime('%d %b %Y') }} – {{ c.period_end.strftime('%d %b %Y') }} · {{ c.template.name }} · {{ c.department.name if c.department else 'All employees' }}</p></div>
+  <div class="page-actions">
+    {% if c.status == 'draft' %}<a class="btn btn-ghost" href="{{ url_for('performance.edit_cycle', cid=c.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+      {{ post_button(url_for('performance.cycle_op', cid=c.id, op='launch'), 'Launch cycle', 'send', 'btn-primary', confirm=(eligible|length ~ ' appraisals will be created and employees and managers notified.'), confirm_title='Launch ' ~ c.name ~ '?', confirm_ok='Launch') }}
+    {% else %}<a class="btn btn-secondary" href="{{ url_for('performance.export', cid=c.id) }}">{{ icon('download', 'icon-sm') }}Results CSV</a>
+      {% if c.status == 'active' %}{{ post_button(url_for('performance.cycle_op', cid=c.id, op='close'), 'Close cycle', 'lock', 'btn-ghost', confirm='Appraisals not yet completed become read-only.', confirm_title='Close this cycle?') }}{% endif %}{% endif %}
+  </div>
+</div>
+{% if c.status == 'draft' %}
+<section class="card"><div class="card-header"><h2>Who will be included ({{ eligible|length }})</h2></div>
+  {% if eligible %}<ul class="list two-col">{% for e in eligible %}<li class="list-item"><span>{{ e.full_name }}</span><span class="meta">{{ e.position.title if e.position else '' }}{% if e.department %} · {{ e.department.name }}{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}{{ empty_state('users', 'Nobody is eligible', 'Check the department and minimum service.') }}{% endif %}</section>
+{% else %}
+<div class="grid grid-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Completed</span><span class="stat-icon teal">{{ icon('check') }}</span></div><div class="stat-value">{{ stats.percent }}%</div><div class="stat-meta">{{ stats.completed }} of {{ stats.total }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">With managers</span><span class="stat-icon">{{ icon('users') }}</span></div><div class="stat-value">{{ stats.stages.get('manager_review', 0) + stats.stages.get('second_review', 0) }}</div><div class="stat-meta">manager or department head review</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Waiting for HR</span><span class="stat-icon">{{ icon('inbox') }}</span></div><div class="stat-value">{{ stats.stages.get('hr_review', 0) }}</div><div class="stat-meta">calibrate and complete</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Calibrated</span><span class="stat-icon">{{ icon('scale') }}</span></div><div class="stat-value">{{ stats.calibrated }}</div><div class="stat-meta">final rating changed by HR</div></div>
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-header"><h3>Rating distribution</h3></div><div class="card-body">
+    {% set maxn = (stats.distribution.values()|max) if stats.distribution else 1 %}
+    <ul class="dist">{% for v, l in rating_scale %}{% set n = stats.distribution.get(v, 0) %}<li><span>{{ v }} · {{ l }}</span><span class="crit-bar"><span class="r{{ v }}" style="--w:{{ (n / maxn * 100)|round|int if maxn else 0 }}%"></span></span><strong>{{ n }}</strong></li>{% endfor %}</ul>
+    {% if not stats.completed %}<p class="small muted">Shown as appraisals are completed.</p>{% endif %}</div></section>
+  <section class="card"><div class="card-header"><h3>Average rating by department</h3></div>
+    {% if stats.by_department %}<ul class="list">{% for d, avg, n in stats.by_department %}<li class="list-item" style="justify-content:space-between"><span>{{ d }} <span class="meta">· {{ n }}</span></span><strong>{{ avg }}</strong></li>{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No completed appraisals yet.</div>{% endif %}</section>
+</div>
+<section class="card">
+  <div class="card-header"><h2>Appraisals</h2>
+    <form method="get" class="flex gap-2 items-center" role="search"><input type="search" name="q" value="{{ q }}" class="input-sm" placeholder="Name or department" aria-label="Search">
+      <select name="stage" class="input-sm" data-autosubmit aria-label="Stage"><option value="">All stages</option>{% for k, l in stages %}<option value="{{ k }}" {% if stage == k %}selected{% endif %}>{{ l }} ({{ stats.stages.get(k, 0) }})</option>{% endfor %}</select></form></div>
+  {% if items %}<div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Reviewer</th><th>Stage</th><th class="num">Score</th><th>Final rating</th></tr></thead>
+    <tbody>{% for a in items %}<tr>
+      <td class="cell-primary"><a href="{{ url_for('performance.appraisal', aid=a.id) }}"><strong>{{ a.employee.full_name }}</strong></a><div class="small muted">{{ a.position_title or '' }}{% if a.department_name %} · {{ a.department_name }}{% endif %}</div></td>
+      <td data-label="Reviewer">{{ a.reviewer.full_name if a.reviewer else 'HR' }}</td>
+      <td data-label="Stage">{{ badge(a.stage_label, appraisal_stage_tones[a.stage]) }}</td>
+      <td data-label="Score" class="num">{{ a.overall_score or '—' }}</td>
+      <td data-label="Final rating">{% if a.final_rating %}{{ badge(a.final_rating ~ ' · ' ~ a.rating_label, rating_tones[a.final_rating], False) }}{% if a.calibration_reason %} <span class="small muted" title="{{ a.calibration_reason }}">calibrated</span>{% endif %}{% else %}—{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('search', 'No appraisals match', 'Try another filter.') }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

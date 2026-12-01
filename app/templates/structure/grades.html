@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Job grades{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Job grades', None)]) }}
+<div class="page-header">
+  <div><h1>Job grades</h1><p>Grade structure and salary bands. Positions are linked to a grade; Payroll (Stage 8) uses the bands.</p></div>
+  {% if current_user.has_permission('structure.manage') %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('structure.new_grade') }}">{{ icon('plus') }}New grade</a></div>{% endif %}
+</div>
+<nav class="tabs"><a href="{{ url_for('structure.grades') }}" {% if status == 'active' %}aria-current="page"{% endif %}>Active</a><a href="{{ url_for('structure.grades', status='archived') }}" {% if status == 'archived' %}aria-current="page"{% endif %}>Archived</a></nav>
+<section class="card">
+  {% if grades %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Grade</th><th class="num">Level</th>{% if sensitive %}<th class="num">Salary band ({{ current_user.organization.currency }})</th>{% endif %}<th class="num">Positions</th><th class="num">Staff</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{% for g in grades %}<tr>
+      <td class="cell-primary"><strong class="mono">{{ g.code }}</strong> {{ g.name if g.name != g.code }}{% if g.description %}<div class="small muted">{{ g.description }}</div>{% endif %}</td>
+      <td data-label="Level" class="num">{{ g.level }}</td>
+      {% if sensitive %}<td data-label="Salary band" class="num mono small">{% if g.min_salary is not none or g.max_salary is not none %}{{ '{:,.2f}'.format(g.min_salary) if g.min_salary is not none else '…' }} – {{ '{:,.2f}'.format(g.max_salary) if g.max_salary is not none else '…' }}{% else %}—{% endif %}</td>{% endif %}
+      <td data-label="Positions" class="num">{{ pos_counts.get(g.id, 0) }}</td>
+      <td data-label="Staff" class="num">{{ emp_counts.get(g.id, 0) }}</td>
+      <td class="actions">{% if current_user.has_permission('structure.manage') %}
+        {% if g.status == 'active' %}<a class="btn btn-ghost btn-sm" href="{{ url_for('structure.edit_grade', grade_id=g.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+          {{ post_button(url_for('structure.archive_grade', grade_id=g.id, action='archive'), 'Archive', None, 'btn-ghost btn-sm', confirm='Archived grades cannot be given to new positions. Existing positions keep it.', confirm_title='Archive grade?') }}
+        {% else %}{{ post_button(url_for('structure.archive_grade', grade_id=g.id, action='restore'), 'Restore', 'rotate-ccw', 'btn-secondary btn-sm') }}{% endif %}
+      {% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% elif status == 'active' %}
+    {{ empty_state('layers', 'No job grades yet', 'Define your grade structure (for example GS-1 to GS-12, or Junior / Senior / Principal) with optional salary bands.', url_for('structure.new_grade') if current_user.has_permission('structure.manage') else None, 'New grade') }}
+  {% else %}{{ empty_state('layers', 'No archived grades', 'Grades you archive will be listed here.') }}{% endif %}
+</section>
+{% endblock %}

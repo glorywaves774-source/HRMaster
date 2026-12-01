@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs with context %}
+{% block title %}HR assistant settings{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Organization', url_for('organization.settings')), ('HR assistant', None)]) }}
+<div class="page-header"><div><h1>HR assistant</h1><p>Policy questions for employees, drafting for HR — answered from your own documents.</p></div>
+  <div class="page-actions">{% if s.enabled %}{{ badge('On', 'success') }}{% else %}{{ badge('Off', 'neutral') }}{% endif %}</div></div>
+<div class="grid grid-main-aside">
+<div>
+<form method="post" class="card" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-header"><h2>Settings</h2></div>
+  <div class="card-body form">
+    <label class="checkbox">{{ form.enabled() }} <strong>{{ form.enabled.label.text }}</strong></label>
+    <label class="checkbox">{{ form.employees_enabled() }} {{ form.employees_enabled.label.text }}</label>
+    <div class="form-grid">{{ field(form.monthly_limit, inputmode="numeric", hint="Your plan includes " ~ plan_allowance ~ " requests a month. Leave blank to use the full allowance.") }}{{ field(form.history_days, inputmode="numeric", hint="Conversations are deleted automatically after this (1–365).") }}</div>
+    {% if not s.enabled %}
+    <div class="ai-consent">
+      <h3>{{ icon('shield-check', 'icon-sm') }} Before you turn it on</h3>
+      <ul>
+        <li>When someone asks a question, their question, the <strong>matching passages of your documents</strong> and the asker's <strong>own leave balances</strong> and first name are sent to the AI provider ({{ provider.label }}{% if model %}, model <code>{{ model }}</code>{% endif %}) to write the answer. Drafting sends the brief you type.</li>
+        <li>The provider may process this outside Ghana. Under the Data Protection Act, 2012 (Act 843), your organization is the data controller: make sure your privacy notice to staff covers this use.</li>
+        <li>Nothing else is sent: no other employee's data, no salaries or payroll, no Ghana Card, SSNIT, TIN or bank details, and nothing from disciplinary, grievance, recruitment or appraisal records. People are identified to the provider only by an anonymous reference.</li>
+        <li>The assistant can be wrong. It explains policies and drafts text; it never makes or recommends decisions about anyone's employment, pay or discipline.</li>
+      </ul>
+      <label class="checkbox">{{ form.acknowledge() }} {{ form.acknowledge.label.text }}</label>
+      {% for e in form.acknowledge.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}
+    </div>
+    {% else %}<p class="small muted" style="margin:0">Turned on by {{ s.acknowledged_by.full_name if s.acknowledged_by else '—' }} on {{ s.acknowledged_at|localtime('%d %b %Y') if s.acknowledged_at else '—' }}, who confirmed the data-sharing terms.</p>{% endif %}
+  </div>
+  <div class="card-footer"><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>
+
+<section class="card" id="index"><div class="card-header"><div><h2>What the assistant can read</h2><p>Current versions of active library documents.</p></div>{{ post_button(url_for('assistant.reindex'), 'Re-read all', 'rotate-ccw', 'btn-secondary btn-sm') }}</div>
+  {% if index %}<ul class="list">{% for r in index %}
+    <li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.library_document', did=r.doc.id) }}"><strong>{{ r.doc.title }}</strong></a><div class="meta">version {{ r.version.number }} · {{ r.doc.audience_label }}</div></div>
+      {% set st = r.version.text_status %}
+      {% if st == 'ok' %}{{ badge(r.chunks ~ ' passage' ~ ('s' if r.chunks != 1 else ''), 'success', False) }}{% elif st == 'unsupported' %}{{ badge('Not readable (image or old Word format)', 'warning', False) }}{% elif st == 'empty' %}{{ badge('No text (scanned?)', 'warning', False) }}{% elif st == 'error' %}{{ badge('Could not read', 'danger', False) }}{% else %}{{ badge('Not read yet', 'neutral', False) }}{% endif %}</li>
+  {% endfor %}</ul>{% else %}<div class="card-body small muted">No documents in the library yet. <a href="{{ url_for('documents.new_document') }}">Publish your handbook</a> so the assistant has something to answer from.</div>{% endif %}
+  <div class="card-body small muted" style="border-top:1px solid var(--border)">PDFs with a text layer and Word (.docx) files can be read. Scanned images can't — upload a text PDF or .docx instead. Employees only get answers from documents they can open themselves.</div>
+</section>
+</div>
+<aside>
+  <section class="card"><div class="card-header"><h3>Usage</h3></div>
+    <div class="card-body">
+      <div class="stat-value">{{ used }}<small class="muted"> / {{ allowance }}</small></div><div class="small muted">AI requests this month (organization)</div>
+      <div class="ack-bar" style="width:100%;margin:var(--space-3) 0"><span style="--w:{{ [((used / allowance * 100) if allowance else 100)|round|int, 100]|min }}%"></span></div>
+      <p class="small muted" style="margin:0">Each person can make up to {{ daily }} requests a day. Searching passages doesn't count.</p>
+    </div>
+    {% if report.months %}<ul class="list">{% for m in report.months %}<li class="list-item" style="justify-content:space-between"><span>{{ m.period }}</span><span class="small">{{ m.requests }} requests · {{ '{:,}'.format(m.input_tokens + m.output_tokens) }} tokens</span></li>{% endfor %}</ul>{% endif %}
+    <div class="card-body small" style="border-top:1px solid var(--border)">{{ icon('thumbs-up', 'icon-sm') }} {{ report.helpful }} helpful · {{ icon('thumbs-down', 'icon-sm') }} {{ report.unhelpful }} not helpful</div>
+  </section>
+  <section class="card"><div class="card-body small">
+    <p style="margin-top:0"><strong>Provider:</strong> {{ provider.label }}{% if model %} · <code>{{ model }}</code>{% endif %}</p>
+    {% if not generates %}<p class="muted" style="margin-bottom:0">No AI provider is configured for this installation, so the assistant works in <strong>search mode</strong>: it shows the best-matching passages instead of writing answers. Drafting and summaries are unavailable.</p>{% endif %}
+  </div></section>
+</aside>
+</div>
+{% endblock %}

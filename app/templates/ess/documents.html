@@ -1,0 +1,32 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field, breadcrumbs with context %}
+{% block title %}My documents{% endblock %}
+{% block content %}
+{{ breadcrumbs([('My home', url_for('ess.home')), ('My documents', None)]) }}
+<div class="page-header"><div><h1>My documents</h1><p>Documents HR has shared with you, and certificates or IDs you've sent to HR.</p></div></div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    {% if docs %}
+    <ul class="list">{% for d in docs %}
+      <li class="list-item"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span>
+        <div style="flex:1;min-width:0"><a href="{{ url_for('ess.document', doc_id=d.id, inline=1) }}" target="_blank" rel="noopener"><strong>{{ d.title }}</strong></a>
+          <div class="meta">{{ d.category_label }} · {{ d.created_at|dt }}{% if d.submitted_by_employee %} · uploaded by you{% endif %}{% if d.expiry_date %} · expires {{ d.expiry_date.strftime('%d %b %Y') }}{% endif %}</div>
+          {% if d.review_status == 'rejected' and d.review_note %}<div class="small text-danger">{{ d.review_note }}</div>{% endif %}</div>
+        {% if d.submitted_by_employee %}{{ badge({'pending': 'Being reviewed', 'approved': 'Accepted', 'rejected': 'Not accepted'}[d.review_status], {'pending': 'warning', 'approved': 'success', 'rejected': 'danger'}[d.review_status], False) }}{% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('ess.document', doc_id=d.id) }}" aria-label="Download {{ d.title }}">{{ icon('download', 'icon-sm') }}</a></li>
+    {% endfor %}</ul>
+    {% else %}{{ empty_state('file-text', 'No documents yet', 'Your contract and letters appear here once HR shares them.') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('file-up', 'icon-sm') }} Send a document to HR</h3></div>
+      <form method="post" enctype="multipart/form-data" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        {{ field(form.title, placeholder="e.g. MSc certificate") }}{{ field(form.category) }}
+        {{ field(form.file, hint="PDF, image or Word file, max 10 MB.", accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx") }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('upload', 'icon-sm') }}Upload</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, pagination, empty_state, breadcrumbs with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Audit log', None)]) }}
+<div class="page-header"><div><h1>Audit log</h1><p>A record of every sign-in and change in your workspace. Entries cannot be edited or deleted.</p></div></div>
+<section class="card">
+  <form class="table-toolbar" method="get">
+    {{ icon('filter', 'icon-sm muted') }}
+    <select name="action" data-autosubmit aria-label="Filter by action">
+      <option value="">All actions</option>
+      {% for a in actions %}<option value="{{ a }}" {% if a == action %}selected{% endif %}>{{ audit_label(a) }}</option>{% endfor %}
+    </select>
+    <select name="actor" data-autosubmit aria-label="Filter by user">
+      <option value="">All users</option>
+      {% for u in actors %}<option value="{{ u.id }}" {% if u.id|string == actor %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}
+    </select>
+    {% if action or actor %}<a class="btn btn-ghost btn-sm" href="{{ url_for('organization.audit_log') }}">Clear</a>{% endif %}
+    <noscript><button class="btn btn-secondary btn-sm" type="submit">Apply</button></noscript>
+  </form>
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table table-stack">
+      <thead><tr><th>When</th><th>User</th><th>Action</th><th>Target</th><th>IP address</th></tr></thead>
+      <tbody>
+        {% for a in page.items %}
+        <tr>
+          <td data-label="When" class="mono small">{{ a.created_at|dt }}</td>
+          <td data-label="User">{{ a.actor.full_name if a.actor else (a.actor_email or 'System') }}</td>
+          <td data-label="Action">{{ audit_label(a.action) }}</td>
+          <td data-label="Target">{{ a.target_label or '—' }}{% if a.details and a.details.get('to') %} <span class="muted small">→ {{ a.details.get('to') }}</span>{% endif %}</td>
+          <td data-label="IP address" class="mono small">{{ a.ip_address or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'organization.audit_log') }}
+  {% else %}
+    {{ empty_state('history', 'No matching entries', 'Try a different filter.') }}
+  {% endif %}
+</section>
+{% endblock %}

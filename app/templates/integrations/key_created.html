@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, breadcrumbs with context %}
+{% block title %}API key created{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index')), (key.name, None)]) }}
+<section class="card" style="max-width:820px">
+  <div class="card-body form">
+    <div class="stat-icon teal">{{ icon('key-round') }}</div>
+    <h1>“{{ key.name }}” is ready</h1>
+    <div class="alert alert-warning mb-0">{{ icon('triangle-alert') }}<p><strong>Copy the key now.</strong> It is shown only once — HRMaster+ keeps only a fingerprint of it. If you lose it, revoke it and create a new one.</p></div>
+    <div class="copy-field"><input id="api-key" type="text" readonly value="{{ token }}" aria-label="API key"><button type="button" class="btn btn-secondary" data-copy="#api-key">{{ icon('copy', 'icon-sm') }}Copy</button></div>
+    <dl class="kv"><dt>Permissions</dt><dd>{% for sc in key.scopes %}{{ scopes[sc][0] }}{{ ', ' if not loop.last }}{% endfor %}</dd>
+      <dt>Expires</dt><dd>{{ key.expires_at|dt('%d %b %Y') if key.expires_at else 'Never' }}</dd>
+      {% if key.ip_allowlist %}<dt>Allowed addresses</dt><dd class="mono">{{ key.ip_allowlist }}</dd>{% endif %}</dl>
+    <p class="small muted mb-0">Try it:</p>
+    <pre class="code-block">curl {{ request.url_root.rstrip('/') }}/api/v1/ \
+  -H "Authorization: Bearer {{ key.prefix }}…"</pre>
+  </div>
+  <div class="card-footer"><a class="btn btn-secondary" href="{{ url_for('integrations.developers') }}" target="_blank" rel="noopener">{{ icon('book-open-text', 'icon-sm') }}API reference</a><a class="btn btn-primary" href="{{ url_for('integrations.index') }}">Done</a></div>
+</section>
+{% endblock %}

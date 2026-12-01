@@ -1,0 +1,13 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import field, icon with context %}
+{% block title %}Forgot password{% endblock %}
+{% block content %}
+<h1>Forgot your password?</h1>
+<p class="lead">Enter the e-mail you sign in with. We'll send you a link to choose a new password.</p>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.email, autocomplete="email", autofocus=True, placeholder="you@organization.com") }}
+  <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('mail', 'icon-sm') }}Send reset link</button>
+</form>
+<p class="auth-alt"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+{% endblock %}

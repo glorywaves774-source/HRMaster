@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, breadcrumbs, brand_mark with context %}
+{% block title %}Tax summary {{ year }}{% endblock %}
+{% block content %}
+{% set cur = org.currency %}
+<div class="no-print">
+{{ breadcrumbs([('My payslips', url_for('payroll.me')), ('Tax summary ' ~ year, None)]) }}
+<div class="page-header">
+  <div><h1>Annual tax summary · {{ year }}</h1><p>PAYE and SSNIT deducted from your pay this year, from approved payroll.</p></div>
+  <div class="page-actions">
+    {% if years|length > 1 %}{% for y in years %}<a class="btn {{ 'btn-secondary' if y == year else 'btn-ghost' }} btn-sm" href="{{ url_for('payroll.tax_summary', year=y) }}">{{ y }}</a>{% endfor %}{% endif %}
+    <button class="btn btn-primary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button></div>
+</div>
+</div>
+<article class="card payslip">
+  <header class="ps-head">
+    <div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}<div><strong>{{ org.name }}</strong><div class="small muted">{{ org.address or '' }}</div></div></div>
+    <div class="ps-title"><div class="ps-kicker">Annual tax summary</div><div class="ps-period">{{ year }}</div><div class="small muted">{{ employee.full_name }} · {{ employee.employee_number }}</div></div>
+  </header>
+  <dl class="ps-meta">
+    <div><dt>TIN / Ghana Card</dt><dd>{{ ess_mask('bank_account_number', employee.tin or employee.ghana_card_number) if (employee.tin or employee.ghana_card_number) else '—' }}</dd></div>
+    <div><dt>SSNIT number</dt><dd>{{ ess_mask('bank_account_number', employee.ssnit_number) if employee.ssnit_number else '—' }}</dd></div>
+    <div><dt>Position</dt><dd>{{ employee.position.title if employee.position else '—' }}</dd></div>
+    <div><dt>Months paid</dt><dd>{{ lines|length }}</dd></div>
+  </dl>
+  {% if lines %}
+  <div class="table-wrap"><table class="table table-compact payroll-table">
+    <thead><tr><th>Month</th><th class="num">Basic</th><th class="num">Allowances</th><th class="num">Bonus / OT</th><th class="num">Gross</th><th class="num">SSNIT</th><th class="num">Chargeable</th><th class="num">Tax</th><th class="num">Net</th></tr></thead>
+    <tbody>{% for l in lines %}<tr><td>{{ l.run.label }}</td><td class="num">{{ money(l.d('basic')) }}</td><td class="num">{{ money(l.d('taxable_allowances') + l.d('non_taxable_allowances')) }}</td><td class="num">{{ money(l.d('bonus') + l.d('overtime')) }}</td><td class="num">{{ money(l.d('gross')) }}</td><td class="num">{{ money(l.d('ssnit_employee')) }}</td><td class="num">{{ money(l.d('chargeable_income')) }}</td><td class="num">{{ money(l.total_tax) }}</td><td class="num">{{ money(l.d('net_pay')) }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>Total</th><td class="num">{{ money(totals.basic) }}</td><td class="num">{{ money(totals.taxable_allowances + totals.non_taxable_allowances) }}</td><td class="num">{{ money(totals.bonus + totals.overtime) }}</td><td class="num">{{ money(totals.gross) }}</td><td class="num">{{ money(totals.ssnit_employee) }}</td><td class="num">{{ money(totals.chargeable_income) }}</td><td class="num">{{ money(totals.tax) }}</td><td class="num">{{ money(totals.net_pay) }}</td></tr></tfoot>
+  </table></div>
+  <div class="ps-net"><span>Total tax deducted {{ year }}</span><strong>{{ cur }} {{ money(totals.tax) }}</strong></div>
+  {% else %}<p class="muted">No approved payslips in {{ year }}.</p>{% endif %}
+  <footer class="ps-foot small muted"><p>Summary of amounts deducted by your employer and remitted to GRA (PAYE) and SSNIT. This is not a GRA-issued certificate; for official tax clearance use the GRA Taxpayers Portal. Amounts in {{ cur }}.</p></footer>
+</article>
+{% endblock %}

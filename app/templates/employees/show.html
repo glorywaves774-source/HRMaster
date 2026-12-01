@@ -1,0 +1,310 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, breadcrumbs, post_button, empty_state with context %}
+{% from "employees/_macros.html" import emp_status, emp_avatar with context %}
+{% set e = employee %}
+{% block title %}{{ e.full_name }}{% endblock %}
+{% macro restricted(value, masked=True) -%}
+{% if sensitive %}{{ value or '—' }}{% elif value %}<span class="mono">{{ mask(value) if masked else '••••' }}</span> {{ badge('Restricted', 'neutral', False) }}{% else %}—{% endif %}
+{%- endmacro %}
+{% block content %}
+{{ breadcrumbs([('Employees', url_for('employees.index')), (e.full_name, None)]) }}
+<section class="card mb-4">
+  <div class="card-body flex items-center gap-4" style="flex-wrap:wrap">
+    {{ emp_avatar(e, 'avatar-xl') }}
+    <div style="flex:1;min-width:220px">
+      <h1>{{ e.title ~ ' ' if e.title }}{{ e.full_name }}</h1>
+      <p class="muted mb-0">{{ e.position.title if e.position else 'No position' }} · {{ e.department.name if e.department else 'No department' }}</p>
+      <div class="flex gap-2 items-center mt-2" style="flex-wrap:wrap">
+        <span class="mono small">{{ e.employee_number }}</span> {{ emp_status(e) }} {{ badge(e.label('employment_type'), 'neutral', False) }}
+        {% if e.probation_due %}{{ badge('Probation ends ' ~ (e.probation_end_date|date), 'warning') }}{% endif %}
+        {% if e.user %}{{ badge('Has login', 'info') }}{% endif %}
+      </div>
+    </div>
+    {% set can_pay = payroll_enabled() and current_user.has_permission('payroll.process') %}
+    {% if can_manage or can_pay %}
+    <div class="page-actions">
+      {% if can_pay %}<a class="btn btn-secondary" href="{{ url_for('payroll.pay_setup', employee_id=e.id) }}">{{ icon('banknote') }}Pay setup</a>{% endif %}
+      {% if can_manage %}<a class="btn btn-secondary" href="{{ url_for('employees.id_card', employee_id=e.id) }}">{{ icon('badge-check') }}ID card</a>
+      <a class="btn btn-primary" href="{{ url_for('employees.edit', employee_id=e.id) }}">{{ icon('pencil') }}Edit</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<nav class="tabs" aria-label="Employee sections">
+  {% for key, label in [('overview', 'Overview'), ('employment', 'Employment'), ('history', 'History'), ('contracts', 'Contracts'), ('documents', 'Documents')] %}
+  <a href="{{ url_for('employees.show', employee_id=e.id, tab=key) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if tab == 'overview' %}
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Personal</h2></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Full name</dt><dd>{{ e.full_name }}</dd>
+        <dt>Gender</dt><dd>{{ e.label('gender') or '—' }}</dd>
+        <dt>Date of birth</dt><dd>{{ e.date_of_birth|date if e.date_of_birth else '—' }}{% if e.age %} <span class="muted">({{ e.age }} years)</span>{% endif %}</dd>
+        <dt>Marital status</dt><dd>{{ e.label('marital_status') or '—' }}</dd>
+        <dt>Nationality</dt><dd>{{ e.nationality or '—' }}</dd>
+        <dt>Ghana Card</dt><dd>{{ restricted(e.ghana_card_number) }}</dd>
+      </dl></div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Contact</h2></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Email</dt><dd>{% if e.email %}<a href="mailto:{{ e.email }}">{{ e.email }}</a>{% else %}—{% endif %}</dd>
+        <dt>Phone</dt><dd>{{ e.phone or '—' }}{% if e.alt_phone %} · {{ e.alt_phone }}{% endif %}</dd>
+        <dt>Address</dt><dd>{{ e.residential_address or '—' }}</dd>
+        <dt>Digital address</dt><dd class="mono">{{ e.digital_address or '—' }}</dd>
+        <dt>Emergency contact</dt><dd>{% if e.emergency_contact_name %}{{ e.emergency_contact_name }}{% if e.emergency_contact_relationship %} ({{ e.emergency_contact_relationship }}){% endif %}{% if e.emergency_contact_phone %} · {{ e.emergency_contact_phone }}{% endif %}{% else %}—{% endif %}</dd>
+      </dl></div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Payroll & statutory</h2>{% if not sensitive %}<span class="small muted">{{ icon('lock', 'icon-sm') }} Restricted</span>{% endif %}</div>
+      <div class="card-body"><dl class="kv">
+        <dt>Basic salary</dt><dd>{% if sensitive %}{% if e.basic_salary %}{{ e.salary_currency }} {{ '{:,.2f}'.format(e.basic_salary|float) }} / month{% set band = e.salary_band_status %}{% if band %} {{ badge(band|capitalize ~ ' grade ' ~ e.position.grade.code ~ ' band', 'warning') }}{% endif %}{% else %}—{% endif %}{% else %}{{ restricted(e.basic_salary, False) }}{% endif %}</dd>
+        <dt>SSNIT number</dt><dd>{{ restricted(e.ssnit_number) }}</dd>
+        <dt>TIN</dt><dd>{{ restricted(e.tin) }}</dd>
+        <dt>Bank</dt><dd>{% if sensitive %}{{ e.bank_name or '—' }}{% if e.bank_branch %}, {{ e.bank_branch }}{% endif %}{% else %}{{ restricted(e.bank_name, False) }}{% endif %}</dd>
+        <dt>Account number</dt><dd>{{ restricted(e.bank_account_number) }}</dd>
+      </dl></div>
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Photo</h3></div>
+      <div class="card-body">
+        {% if e.photo_file_id %}<img src="{{ url_for('employees.photo', employee_id=e.id) }}?v={{ e.photo_file_id }}" alt="Photo of {{ e.full_name }}" style="width:140px;height:170px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--border)">
+        {% else %}<p class="small muted">No passport photograph yet.</p>{% endif %}
+        {% if can_manage %}
+        <form method="post" action="{{ url_for('employees.upload_photo', employee_id=e.id) }}" enctype="multipart/form-data" class="form mt-4">
+          {{ photo_form.csrf_token }}
+          {{ photo_form.photo(accept="image/png,image/jpeg,image/webp", **{"aria-label": "Passport photograph"}) }}
+          <button class="btn btn-secondary btn-sm" type="submit">{{ icon('upload', 'icon-sm') }}{{ 'Replace photo' if e.photo_file_id else 'Upload photo' }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h3>Employment summary</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:120px 1fr">
+        <dt>Hired</dt><dd>{{ e.hire_date|date }}</dd>
+        <dt>Service</dt><dd>{{ e.years_of_service }} years</dd>
+        <dt>Supervisor</dt><dd>{% if e.supervisor %}<a href="{{ url_for('employees.show', employee_id=e.supervisor.id) }}">{{ e.supervisor.full_name }}</a>{% else %}—{% endif %}</dd>
+        <dt>Contract</dt><dd>{% if active_contract %}{{ active_contract.type_label }}{% if active_contract.end_date %} · ends {{ active_contract.end_date|date }}{% endif %}{% if active_contract.expiring_soon %} {{ badge('Expiring', 'warning') }}{% endif %}{% else %}—{% endif %}</dd>
+        {% if e.exit_date %}<dt>Exit date</dt><dd>{{ e.exit_date|date }}</dd>{% endif %}
+      </dl></div>
+    </section>
+    {% if reports %}
+    <section class="card">
+      <div class="card-header"><h3>Direct reports ({{ reports|length }})</h3></div>
+      <ul class="list">{% for r in reports %}<li class="list-item">{{ emp_avatar(r, 'avatar-sm') }}<div><a href="{{ url_for('employees.show', employee_id=r.id) }}">{{ r.full_name }}</a><div class="meta">{{ r.position.title if r.position else '' }}</div></div></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-header"><h3>Attendance · Leave · Payroll</h3></div>
+      <div class="card-body small muted">Attendance, leave balances and payslips for {{ e.first_name }} will appear here when those modules are enabled (Stages 6–8).</div>
+    </section>
+  </aside>
+</div>
+
+{% elif tab == 'employment' %}
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Current employment</h2></div>
+    <div class="card-body"><dl class="kv">
+      <dt>Department</dt><dd>{% if e.department %}<a href="{{ url_for('structure.department', dept_id=e.department.id) }}">{{ e.department.name }}</a>{% else %}—{% endif %}</dd>
+      <dt>Position</dt><dd>{{ e.position.title if e.position else '—' }}{% if e.position and e.position.grade %} <span class="muted">· Grade {{ e.position.grade.code }}</span>{% endif %}</dd>
+      <dt>Supervisor</dt><dd>{{ e.supervisor.full_name if e.supervisor else '—' }}</dd>
+      <dt>Employment type</dt><dd>{{ e.label('employment_type') }}</dd>
+      <dt>Status</dt><dd>{{ emp_status(e) }}</dd>
+      <dt>Employment date</dt><dd>{{ e.hire_date|date }}</dd>
+      <dt>Probation ends</dt><dd>{{ e.probation_end_date|date if e.probation_end_date else '—' }}</dd>
+      {% if e.exit_date %}<dt>Exit</dt><dd>{{ e.exit_date|date }}{% if e.exit_reason %} — {{ e.exit_reason }}{% endif %}</dd>{% endif %}
+      <dt>HRMaster+ login</dt><dd>{% if e.user %}{{ e.user.email }} · {{ e.user.role.name }}{% if not e.user.active %} {{ badge('Deactivated', 'neutral') }}{% endif %}{% else %}None{% endif %}</dd>
+    </dl></div>
+  </section>
+  {% if can_manage %}
+  <section class="card">
+    <div class="card-header"><div><h2>Change status</h2><p>Confirmation, suspension, reinstatement and exits. Exits deactivate the employee's login and end active contracts.</p></div></div>
+    <form method="post" action="{{ url_for('employees.change_status', employee_id=e.id) }}" class="card-body form" data-confirm="This changes {{ e.first_name }}'s employment status and is recorded in their history." data-confirm-title="Record status change?" data-confirm-ok="Record change">
+      {{ status_form.csrf_token }}
+      <div class="form-grid">{{ field(status_form.action) }}{{ field(status_form.effective_date) }}</div>
+      {{ field(status_form.reason, rows=2) }}
+      <div><button class="btn btn-secondary" type="submit">Record status change</button></div>
+    </form>
+  </section>
+  {% if e.is_current %}
+  <section class="card">
+    <div class="card-header"><div><h2>Promotion</h2><p>Moves {{ e.first_name }} to a new position{% if sensitive %} and optionally adjusts salary{% endif %}.</p></div></div>
+    <form method="post" action="{{ url_for('employees.promote', employee_id=e.id) }}" class="card-body form">
+      {{ promotion_form.csrf_token }}
+      <div class="form-grid">{{ field(promotion_form.position_id, required=True) }}{{ field(promotion_form.department_id) }}{{ field(promotion_form.effective_date) }}{% if 'new_salary' in promotion_form %}{{ field(promotion_form.new_salary, inputmode="decimal") }}{% endif %}</div>
+      {{ field(promotion_form.notes, rows=2) }}
+      <div><button class="btn btn-secondary" type="submit">{{ icon('arrow-right', 'icon-sm') }}Record promotion</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <div class="card-header"><div><h2>Transfer</h2><p>Moves {{ e.first_name }} to another department or supervisor.</p></div></div>
+    <form method="post" action="{{ url_for('employees.transfer', employee_id=e.id) }}" class="card-body form">
+      {{ transfer_form.csrf_token }}
+      <div class="form-grid">{{ field(transfer_form.department_id, required=True) }}{{ field(transfer_form.position_id) }}{{ field(transfer_form.supervisor_id) }}{{ field(transfer_form.effective_date) }}</div>
+      {{ field(transfer_form.notes, rows=2) }}
+      <div><button class="btn btn-secondary" type="submit">{{ icon('arrow-right', 'icon-sm') }}Record transfer</button></div>
+    </form>
+  </section>
+  {% endif %}
+  {% if not e.user and e.is_current and current_user.has_permission('users.invite') %}
+  <section class="card">
+    <div class="card-header"><div><h2>Self-service login</h2><p>Invite {{ e.first_name }} to sign in. The login is linked to this record for payslips, leave and attendance.</p></div></div>
+    <form method="post" action="{{ url_for('employees.invite', employee_id=e.id) }}" class="card-body form">
+      {{ invite_form.csrf_token }}
+      <div class="form-grid">{{ field(invite_form.email) }}{{ field(invite_form.role) }}</div>
+      <div><button class="btn btn-secondary" type="submit">{{ icon('mail', 'icon-sm') }}Create invitation</button></div>
+    </form>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+
+{% elif tab == 'history' %}
+<section class="card">
+  <div class="card-header"><div><h2>Employment history</h2><p>Department, position and status changes, newest first.</p></div></div>
+  {% if movements %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Effective</th><th>Change</th><th>Department</th><th>Position</th><th>Status</th>{% if sensitive %}<th>Salary</th>{% endif %}<th>Notes</th><th>Recorded by</th></tr></thead>
+    <tbody>{% for m in movements %}
+      <tr>
+        <td data-label="Effective" class="small">{{ m.effective_date|date }}</td>
+        <td data-label="Change"><strong>{{ m.type_label }}</strong></td>
+        <td data-label="Department" class="small">{% if m.from_department_id != m.to_department_id and m.from_department %}{{ m.from_department.name }} → {% endif %}{{ m.to_department.name if m.to_department else '—' }}</td>
+        <td data-label="Position" class="small">{% if m.from_position_id != m.to_position_id and m.from_position %}{{ m.from_position.title }} → {% endif %}{{ m.to_position.title if m.to_position else '—' }}</td>
+        <td data-label="Status" class="small">{% if m.from_status and m.from_status != m.to_status %}{{ labels.employment_status[m.from_status] }} → {% endif %}{{ labels.employment_status.get(m.to_status, '—') }}</td>
+        {% if sensitive %}<td data-label="Salary" class="small mono">{% if m.to_salary and m.to_salary != m.from_salary %}{% if m.from_salary %}{{ '{:,.2f}'.format(m.from_salary|float) }} → {% endif %}{{ '{:,.2f}'.format(m.to_salary|float) }}{% else %}—{% endif %}</td>{% endif %}
+        <td data-label="Notes" class="small">{{ m.notes or '—' }}</td>
+        <td data-label="Recorded by" class="small muted">{{ m.recorded_by.full_name if m.recorded_by else '—' }}<br>{{ m.created_at|dt }}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}{{ empty_state('history', 'No history yet', 'Hires, promotions, transfers and exits will appear here.') }}{% endif %}
+</section>
+{% if appraisals is defined %}
+<section class="card">
+  <div class="card-header"><div><h2>Performance history</h2><p>Completed appraisals.</p></div></div>
+  {% if appraisals %}<ul class="list">{% for a in appraisals %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('performance.appraisal', aid=a.id) }}"><strong>{{ a.cycle.name }}</strong></a><span class="meta"> · {{ a.position_title or '' }} · completed {{ a.completed_at|dt }}{% if a.recommendation %} · {{ appraisal_recommendation_labels[a.recommendation] }}{% endif %}</span></span>{{ badge(a.final_rating ~ ' · ' ~ a.rating_label, rating_tones[a.final_rating], False) }}</li>{% endfor %}</ul>
+  {% else %}<div class="card-body small muted">No completed appraisals yet.</div>{% endif %}
+</section>
+{% endif %}
+{% if relations_cases is defined %}{% from "relations/_macros.html" import status_badge, outcome_badge with context %}
+<section class="card">
+  <div class="card-header"><div><h2>{{ icon('lock', 'icon-sm') }} Employee relations</h2><p>Confidential. Only cases you have access to are shown; opening one is logged.</p></div>
+    {% if current_user.has_permission('relations.manage') and employee.is_current %}<a class="btn btn-ghost btn-sm" href="{{ url_for('relations.new_case', kind='disciplinary', employee_id=employee.id) }}">{{ icon('plus', 'icon-sm') }}Open a case</a>{% endif %}</div>
+  {% set live = relations_cases|selectattr('warning_live')|list %}
+  {% if live %}<div class="card-body" style="padding-bottom:0"><div class="alert alert-warning" style="margin:0">{{ icon('triangle-alert') }}<div>{{ live|length }} live warning{{ 's' if live|length != 1 }}: {% for c in live %}{{ c.outcome_label|lower }}{% if c.warning_expires_on %} until {{ c.warning_expires_on.strftime('%d %b %Y') }}{% endif %}{{ '; ' if not loop.last }}{% endfor %}.</div></div></div>{% endif %}
+  {% if relations_cases %}<ul class="list">{% for c in relations_cases %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('relations.case', cid=c.id) }}"><strong class="mono">{{ c.reference }}</strong></a> <span class="meta">· {{ c.kind_label }} · {{ c.category_label }} · {{ c.created_at|localtime('%d %b %Y') }}</span></span><span class="flex gap-1">{{ status_badge(c) }}{{ outcome_badge(c) }}</span></li>{% endfor %}</ul>
+  {% else %}<div class="card-body small muted">No cases.</div>{% endif %}
+</section>
+{% endif %}
+{% if training_history is defined %}{% set t_noms, t_certs, t_skills = training_history %}
+<section class="card">
+  <div class="card-header"><div><h2>Training and qualifications</h2><p>Sessions, certificates and skills.</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('training.certificates') }}">{{ icon('badge-check', 'icon-sm') }}Certificates</a></div>
+  {% if t_noms %}<ul class="list">{% for n in t_noms %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><a href="{{ url_for('training.session', sid=n.session_id) }}"><strong>{{ n.session.programme.title }}</strong></a><span class="meta"> · {{ n.session.start_date.strftime('%d %b %Y') }}{% if n.result %} · {{ result_labels[n.result] }}{% endif %}</span></span>{{ badge(n.status_label, nom_tones[n.status], False) }}</li>{% endfor %}</ul>
+  {% else %}<div class="card-body small muted">No training recorded yet.</div>{% endif %}
+  {% if t_certs %}<div class="card-section"><h3 class="small muted" style="margin:var(--space-4) var(--space-5) 0">Certificates</h3><ul class="list">{% for c in t_certs %}{% set st = cert_state(c) %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><strong>{{ c.name }}</strong><span class="meta"> · {{ c.issuer or '' }} · issued {{ c.issued_on.strftime('%d %b %Y') }}</span></span>{{ badge(('Expires ' ~ c.expires_on.strftime('%d %b %Y')) if c.expires_on else 'No expiry', cert_tones[st] if st else 'neutral', False) }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if t_skills %}<div class="card-body chip-row">{% for k in t_skills %}<span class="chip">{{ k.skill }} <span class="meta">{{ k.level_label }}</span></span>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}
+
+{% elif tab == 'contracts' %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>Contracts</h2></div>
+    {% if contracts %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Type</th><th>Reference</th><th>Period</th><th>Status</th><th>Signed copy</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>{% for c in contracts %}
+        {% set st = c.effective_status %}
+        <tr>
+          <td class="cell-primary"><strong>{{ c.type_label }}</strong>{% if c.notes %}<div class="small muted">{{ c.notes }}</div>{% endif %}</td>
+          <td data-label="Reference" class="mono small">{{ c.reference or '—' }}</td>
+          <td data-label="Period" class="small">{{ c.start_date|date }} – {{ c.end_date|date if c.end_date else 'open-ended' }}</td>
+          <td data-label="Status">{{ badge(st|capitalize, {'active': 'success', 'expired': 'warning', 'terminated': 'neutral', 'superseded': 'neutral'}[st]) }}{% if c.expiring_soon %} {{ badge('Expiring soon', 'warning') }}{% endif %}</td>
+          <td data-label="Signed copy" class="small">{% if c.document and can_docs %}<a href="{{ url_for('employees.download_document', employee_id=e.id, document_id=c.document.id) }}">{{ c.document.title }}</a>{% else %}—{% endif %}</td>
+          <td class="actions">{% if can_manage and c.status == 'active' %}{{ post_button(url_for('employees.end_contract', employee_id=e.id, contract_id=c.id), 'End today', None, 'btn-ghost btn-sm', confirm='The contract will be marked as terminated with today as its end date.', confirm_title='End contract?') }}{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}{{ empty_state('file-text', 'No contracts recorded', 'Add the employment contract, including its end date, to get expiry reminders.') }}{% endif %}
+  </section>
+  {% if can_manage %}
+  <section class="card">
+    <div class="card-header"><div><h3>Add contract</h3><p>A new contract supersedes the current one.</p></div></div>
+    <form method="post" action="{{ url_for('employees.add_contract', employee_id=e.id) }}" class="card-body form">
+      {{ contract_form.csrf_token }}
+      {{ field(contract_form.contract_type) }}
+      {{ field(contract_form.reference) }}
+      <div class="form-grid">{{ field(contract_form.start_date, required=True) }}{{ field(contract_form.end_date) }}</div>
+      {{ field(contract_form.document_id, hint="Upload the signed copy in Documents first.") }}
+      {{ field(contract_form.notes, rows=2) }}
+      <div><button class="btn btn-primary" type="submit">{{ icon('plus', 'icon-sm') }}Add contract</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+{% elif tab == 'documents' %}
+<div class="grid grid-main-aside">
+  <div>
+  <section class="card">
+    <div class="card-header"><h2>Documents</h2></div>
+    {% if not can_docs %}
+      {{ empty_state('lock', 'Documents are restricted', 'Your role does not include access to employee documents.') }}
+    {% elif documents %}
+    <ul class="list">{% for d in documents %}
+      <li class="list-item">
+        <span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span>
+        <div style="flex:1">
+          <div><a href="{{ url_for('employees.download_document', employee_id=e.id, document_id=d.id, inline=1) }}" target="_blank" rel="noopener"><strong>{{ d.title }}</strong></a>{% if d.confidential %} {{ badge('Confidential', 'danger') }}{% endif %}{% if d.is_expired %} {{ badge('Expired', 'warning') }}{% endif %}{% if d.submitted_by_employee %} {{ badge({'pending': 'Uploaded by employee · to review', 'approved': 'Uploaded by employee', 'rejected': 'Returned to employee'}[d.review_status], {'pending': 'warning', 'approved': 'info', 'rejected': 'neutral'}[d.review_status], False) }}{% elif d.visible_to_employee %} {{ badge('Shared with employee', 'neutral', False) }}{% endif %}</div>
+          <div class="meta">{{ d.category_label }} · {{ (d.file.size_bytes / 1024)|round(0)|int }} KB · {{ d.created_at|dt }}{% if d.uploaded_by %} · {{ d.uploaded_by.full_name }}{% endif %}{% if d.expiry_date %} · expires {{ d.expiry_date|date }}{% endif %}</div>
+        </div>
+        {% if sig_by_doc is defined %}{% set sr = sig_by_doc.get(d.id) %}
+          {% if sr %}<a href="{{ url_for('documents.signature', sid=sr.id) }}">{{ badge(sr.status_label, sig_tones[sr.effective_status], False) }}</a>{% endif %}
+          {% if (not sr or sr.effective_status in ('declined', 'cancelled', 'expired')) and e.user %}<form method="post" action="{{ url_for('documents.employee_document_request_signature', doc_id=d.id) }}" class="inline-form">{{ post_form.csrf_token }}<input type="hidden" name="provider" value="internal"><input type="hidden" name="days" value="14"><button class="btn btn-ghost btn-sm" type="submit" title="Ask {{ e.first_name }} to sign this electronically">{{ icon('pen-line', 'icon-sm') }}<span class="hide-sm">Ask to sign</span></button></form>{% endif %}
+        {% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('employees.download_document', employee_id=e.id, document_id=d.id) }}" aria-label="Download {{ d.title }}">{{ icon('download', 'icon-sm') }}</a>
+        {{ post_button(url_for('employees.delete_document', employee_id=e.id, document_id=d.id), '', 'trash-2', 'btn-ghost btn-sm btn-icon', confirm='“' ~ d.title ~ '” will be permanently deleted.', confirm_title='Delete document?', confirm_ok='Delete') }}
+      </li>{% endfor %}
+    </ul>
+    {% if hidden_confidential %}<p class="small muted" style="padding:0 var(--space-5) var(--space-4)">{{ hidden_confidential }} confidential document(s) hidden for your role.</p>{% endif %}
+    {% else %}
+      {{ empty_state('folder', 'No documents yet', 'Upload CVs, certificates, ID copies, contracts and letters. Files are checked on upload and stored securely.') }}
+      {% if hidden_confidential %}<p class="small muted text-right" style="padding:0 var(--space-5) var(--space-4)">{{ hidden_confidential }} confidential document(s) hidden for your role.</p>{% endif %}
+    {% endif %}
+  </section>
+  {% if emp_letters is defined %}
+  <section class="card">
+    <div class="card-header"><h2>Letters</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('documents.new_letter', employee_id=e.id) }}">{{ icon('file-plus', 'icon-sm') }}Generate a letter</a></div>
+    {% if emp_letters %}<ul class="list">{% for l in emp_letters %}<li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.letter', lid=l.id) }}"><strong>{{ l.subject }}</strong></a><div class="meta"><span class="mono">{{ l.reference }}</span> · {{ l.issued_at|localtime('%d %b %Y') }}</div></div>{% if l.voided_at %}{{ badge('Void', 'danger', False) }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No letters issued yet.</div>{% endif %}
+  </section>
+  {% endif %}
+  </div>
+  {% if can_docs %}
+  <section class="card">
+    <div class="card-header"><div><h3>Upload document</h3><p>PDF, Word, Excel or images, up to 10 MB.</p></div></div>
+    <form method="post" action="{{ url_for('employees.upload_document', employee_id=e.id) }}" enctype="multipart/form-data" class="card-body form">
+      {{ document_form.csrf_token }}
+      {{ field(document_form.file, accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp") }}
+      {{ field(document_form.title, placeholder="e.g. BSc Certificate") }}
+      {{ field(document_form.category) }}
+      {{ field(document_form.expiry_date, hint="For IDs, permits and certifications") }}
+      <label class="checkbox">{{ document_form.shared_with_employee() }} {{ document_form.shared_with_employee.label.text }}</label>
+      {% if sensitive %}<label class="checkbox">{{ document_form.confidential() }} {{ document_form.confidential.label.text }}</label>{% endif %}
+      <div><button class="btn btn-primary" type="submit">{{ icon('upload', 'icon-sm') }}Upload</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

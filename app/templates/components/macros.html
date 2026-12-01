@@ -1,0 +1,106 @@
+{# ===== HRMaster+ reusable UI components ===== #}
+
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/sprite.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro field(f, hint=None, cls="", label=None, required=False) -%}
+<div class="field {{ cls }} {% if f.errors %}has-error{% endif %}">
+  <label for="{{ f.id }}" class="{% if required or f.flags.required %}required{% endif %}">{{ label or f.label.text }}</label>
+  {{ f(**kwargs) }}
+  {% if hint %}<span class="hint" id="{{ f.id }}-hint">{{ hint }}</span>{% endif %}
+  {% for e in f.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro password_field(f, hint=None, autocomplete="current-password", label=None) -%}
+<div class="field {% if f.errors %}has-error{% endif %}">
+  <label for="{{ f.id }}" class="required">{{ label or f.label.text }}</label>
+  <div class="password-wrap">
+    {{ f(autocomplete=autocomplete, **kwargs) }}
+    <button type="button" class="btn btn-ghost btn-icon btn-sm password-toggle" data-password-toggle aria-label="Show password" aria-pressed="false">{{ icon('eye', 'icon-sm') }}</button>
+  </div>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+  {% for e in f.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro badge(text, tone="neutral", dot=True) -%}
+<span class="badge badge-{{ tone }} {% if not dot %}no-dot{% endif %}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+{% set tones = {"active": "success", "trialing": "info", "suspended": "danger", "cancelled": "neutral",
+                "pending": "warning", "accepted": "success", "revoked": "neutral", "expired": "neutral",
+                "inactive": "neutral"} %}
+{{ badge(status|capitalize, tones.get(status, "neutral")) }}
+{%- endmacro %}
+
+{% macro avatar(user, size="") -%}
+<span class="avatar {{ size }}" aria-hidden="true">{{ user.initials }}</span>
+{%- endmacro %}
+
+{% macro empty_state(icon_name, title, text, action_url=None, action_label=None) -%}
+<div class="empty-state">
+  <div class="empty-icon">{{ icon(icon_name, 'icon-xl') }}</div>
+  <h3>{{ title }}</h3>
+  <p>{{ text }}</p>
+  {% if action_url %}<a class="btn btn-primary mt-2" href="{{ action_url }}">{{ icon('plus') }}{{ action_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro pagination(page, endpoint) -%}
+{% if page.total %}
+<nav class="pagination" aria-label="Pagination">
+  <span>Showing {{ (page.page - 1) * page.per_page + 1 }}–{{ [page.page * page.per_page, page.total]|min }} of {{ page.total|number }}</span>
+  {% if page.pages > 1 %}
+  <div class="pagination-links">
+    {% set args = request.args.to_dict() %}
+    {% if page.has_prev %}{% set _ = args.update(page=page.prev_num) %}<a href="{{ url_for(endpoint, **args) }}" aria-label="Previous page">{{ icon('chevron-left', 'icon-sm') }}</a>{% else %}<span class="is-disabled">{{ icon('chevron-left', 'icon-sm') }}</span>{% endif %}
+    {% for p in page.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+      {% if p %}{% set _ = args.update(page=p) %}
+        {% if p == page.page %}<span class="is-current" aria-current="page">{{ p }}</span>{% else %}<a href="{{ url_for(endpoint, **args) }}">{{ p }}</a>{% endif %}
+      {% else %}<span class="is-disabled">…</span>{% endif %}
+    {% endfor %}
+    {% if page.has_next %}{% set _ = args.update(page=page.next_num) %}<a href="{{ url_for(endpoint, **args) }}" aria-label="Next page">{{ icon('chevron-right', 'icon-sm') }}</a>{% else %}<span class="is-disabled">{{ icon('chevron-right', 'icon-sm') }}</span>{% endif %}
+  </div>
+  {% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro post_button(action, label, icon_name=None, cls="btn-secondary btn-sm", confirm=None, confirm_title=None, confirm_ok=None, aria_label=None) -%}
+<form method="post" action="{{ action }}" class="inline-form" {% if confirm %}data-confirm="{{ confirm }}" data-confirm-title="{{ confirm_title or label }}" data-confirm-ok="{{ confirm_ok or label }}"{% endif %}>
+  {{ post_form.csrf_token }}
+  <button type="submit" class="btn {{ cls }}" {% if aria_label or not label %}aria-label="{{ aria_label or confirm_title or 'Submit' }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, 'icon-sm') }}{% endif %}{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% macro breadcrumbs(items) -%}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  {% for label, href in items %}
+    {% if not loop.first %}{{ icon('chevron-right') }}{% endif %}
+    {% if href and not loop.last %}<a href="{{ href }}">{{ label }}</a>{% else %}<span {% if loop.last %}aria-current="page"{% endif %}>{{ label }}</span>{% endif %}
+  {% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro toasts() -%}
+<div class="toast-region" role="status" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    {% set cat = category if category in ["success", "danger", "warning", "info"] else "info" %}
+    {% set ic = {"success": "circle-check", "danger": "circle-alert", "warning": "triangle-alert", "info": "info"}[cat] %}
+    <div class="toast toast-{{ cat }}">
+      <span class="toast-icon">{{ icon(ic) }}</span>
+      <div class="toast-body">{{ message }}</div>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" data-toast-close aria-label="Dismiss">{{ icon('x', 'icon-sm') }}</button>
+    </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro brand_mark(org=None) -%}
+<span class="brand-mark" {% if org and org.brand_color %}style="background: {{ org.brand_color }}"{% endif %}>
+  {% if org and org.logo_file_id %}<img src="{{ url_for('organization.logo') }}?v={{ org.logo_file_id }}" alt="">{% elif org %}{{ org.name[:1]|upper }}{% else %}H+{% endif %}
+</span>
+{%- endmacro %}

@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Announcements{% endblock %}
+{% macro ann_item(a, read=None) -%}
+<li class="list-item ann-item {% if read is not none and not read %}is-unread{% endif %}">
+  <span class="list-icon">{{ icon('pin' if a.pinned else 'megaphone', 'icon-sm') }}</span>
+  <div style="flex:1;min-width:0">
+    <a href="{{ url_for('announcements.show', ann_id=a.id) }}"><strong>{{ a.title }}</strong></a>
+    <div class="meta">{{ badge(category_labels[a.category], category_tones[a.category], False) }} {{ a.department.name if a.department else 'Everyone' }} · {{ a.published_at|dt if a.published_at else 'Draft — updated ' ~ (a.updated_at|dt) }}{% if a.expires_on %} · until {{ a.expires_on.strftime('%d %b %Y') }}{% endif %}</div>
+  </div>
+  {% if a.requires_ack and read is not none %}{% if read and read.acknowledged_at %}{{ badge('Acknowledged', 'success', False) }}{% else %}{{ badge('Please acknowledge', 'warning', False) }}{% endif %}{% elif read is not none and not read %}{{ badge('New', 'info', False) }}{% endif %}
+</li>
+{%- endmacro %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Announcements</h1><p>News, policies and notices from {{ current_user.organization.name }}.</p></div>
+  {% if manage %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('announcements.new') }}">{{ icon('plus') }}New announcement</a></div>{% endif %}
+</div>
+{% if manage and drafts %}
+<section class="card"><div class="card-header"><h2>Drafts</h2></div><ul class="list">{% for a in drafts %}{{ ann_item(a) }}{% endfor %}</ul></section>
+{% endif %}
+<section class="card">
+  {% if manage %}<div class="card-header"><h2>Published</h2></div>{% endif %}
+  {% if items %}<ul class="list">{% for a in items %}{{ ann_item(a, reads.get(a.id, false)) }}{% endfor %}</ul>
+  {% else %}{{ empty_state('megaphone', 'No announcements', 'News from HR will appear here.' if not manage else 'Publish news, policy updates or closures. You can target a department and ask people to acknowledge.') }}{% endif %}
+</section>
+{% if manage and past %}
+<section class="card"><div class="card-header"><h2>Expired and archived</h2></div><ul class="list">{% for a in past %}{{ ann_item(a) }}{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

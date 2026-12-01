@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}Raise a grievance{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Grievances and cases', url_for('relations.my_cases')), ('Raise a grievance', None)]) }}
+<div class="page-header"><div><h1>Raise a grievance</h1><p>Tell HR what's wrong. It goes to HR in confidence and you can follow its progress here.</p></div></div>
+<form method="post" class="card" style="max-width:780px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.category) }}{{ field(form.incident_date) }}</div>
+    {{ field(form.respondent_id, hint="If you name someone, they won't be able to see your grievance.") }}
+    {{ field(form.title, placeholder="e.g. Overtime not paid for October") }}
+    {{ field(form.summary, rows=7, hint="What happened, when, and who was involved. Mention any earlier attempt to sort it out informally.") }}
+    {{ field(form.desired_outcome, rows=2) }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('relations.my_cases') }}">Cancel</a><button class="btn btn-primary" type="submit">{{ icon('send', 'icon-sm') }}Send to HR</button></div>
+</form>
+{% endblock %}

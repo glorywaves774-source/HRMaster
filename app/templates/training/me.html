@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, field with context %}
+{% from "training/_macros.html" import session_when, seats_badge, cert_badge with context %}
+{% block title %}My training{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>My training</h1><p>Courses you're booked on, what you've completed, your certificates and skills.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('training.calendar') }}">{{ icon('calendar-days', 'icon-sm') }}Browse the training calendar</a></div></div>
+
+{% set active = noms|selectattr('status', 'in', ['pending', 'approved', 'waitlisted'])|list %}
+{% set past = noms|rejectattr('status', 'in', ['pending', 'approved', 'waitlisted'])|list %}
+<section class="card"><div class="card-header"><h2>Booked and requested</h2></div>
+  {% if active %}<ul class="list">{% for n in active %}{% set s = n.session %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><strong>{{ s.programme.title }}</strong>
+      <div class="meta">{{ session_when(s) }}{% if s.venue %} · {{ s.venue }}{% endif %} · {{ n.source_label }}</div>
+      {% if n.status == 'pending' %}<div class="small muted">Waiting for {{ n.approver.full_name if n.approver else 'HR' }} to approve.</div>{% endif %}</div>
+      {{ badge(n.status_label, nom_tones[n.status]) }}
+      {% if s.status == 'planned' %}{{ post_button(url_for('training.withdraw', nid=n.id), 'Withdraw', None, 'btn-ghost btn-sm', confirm='Your place will be released.', confirm_title='Withdraw from ' ~ s.programme.title ~ '?') }}{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('graduation-cap', 'No training booked', 'Request a place on an open session, or ask your manager to nominate you.') }}{% endif %}
+</section>
+
+{% if open_sessions %}
+<section class="card"><div class="card-header"><h2>Open for requests</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('training.calendar') }}">See all</a></div>
+  <ul class="list">{% for s in open_sessions %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><strong>{{ s.programme.title }}</strong><div class="meta">{{ session_when(s) }} · {{ s.programme.delivery_label }}{% if s.programme.duration_hours %} · {{ s.programme.duration_hours|round(1) }} h{% endif %}</div></div>
+      {{ seats_badge(s, seats(s)) }}{{ post_button(url_for('training.request_place', sid=s.id), 'Request a place', 'send', 'btn-secondary btn-sm') }}</li>
+  {% endfor %}</ul></section>
+{% endif %}
+
+<section class="card"><div class="card-header"><h2>Training history</h2></div>
+  {% if past %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Programme</th><th>Dates</th><th>Outcome</th><th>Your feedback</th></tr></thead><tbody>
+  {% for n in past %}{% set s = n.session %}<tr>
+    <td data-label="Programme"><strong>{{ s.programme.title }}</strong><div class="meta">{{ s.programme.category_label }}</div></td>
+    <td data-label="Dates">{{ session_when(s) }}</td>
+    <td data-label="Outcome">{{ badge(n.status_label, nom_tones[n.status]) }}{% if n.result %} <span class="small muted">{{ result_labels[n.result] }}{% if n.score is not none %} · {{ n.score }}{% endif %}</span>{% endif %}{% if n.decision_note %}<div class="small muted">{{ n.decision_note }}</div>{% endif %}</td>
+    <td data-label="Your feedback">{% if n.status == 'completed' and not n.evaluation_rating %}
+      <form method="post" action="{{ url_for('training.evaluate', nid=n.id) }}" class="eval-form">{{ post_form.csrf_token }}
+        <div class="rating-options" role="radiogroup" aria-label="How useful was it? 1 to 5">{% for v in range(1, 6) %}<label><input type="radio" name="rating" value="{{ v }}" required><span>{{ v }}</span></label>{% endfor %}</div>
+        <input type="text" name="comment" class="input-sm" maxlength="2000" placeholder="What will you do differently? (optional)" aria-label="Comment">
+        <button class="btn btn-secondary btn-sm" type="submit">Send feedback</button></form>
+    {% elif n.evaluation_rating %}<span class="rating-chip r{{ n.evaluation_rating }}">{{ n.evaluation_rating }}</span> <span class="small muted">of 5</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="card-body small muted">Completed training will be listed here.</div>{% endif %}
+</section>
+
+<div class="grid grid-2">
+<section class="card" id="certificates"><div class="card-header"><h2>My certificates</h2></div>
+  {% if certs %}<ul class="list">{% for c in certs %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><strong>{{ c.name }}</strong><div class="meta">{{ c.issuer or '' }}{% if c.number %} · No. {{ c.number }}{% endif %} · issued {{ c.issued_on.strftime('%d %b %Y') }}</div></div>
+      {{ cert_badge(c) }}{% if c.file %}<a class="btn btn-ghost btn-sm" href="{{ url_for('training.certificate_file', cid=c.id) }}">{{ icon('download', 'icon-sm') }}File</a>{% endif %}</li>
+  {% endfor %}</ul>{% else %}<div class="card-body small muted">No certificates yet.</div>{% endif %}
+  <details class="card-body"><summary class="btn btn-ghost btn-sm">{{ icon('upload', 'icon-sm') }}Add a certificate you hold</summary>
+    <form method="post" action="{{ url_for('training.my_certificate') }}" enctype="multipart/form-data" class="form" novalidate style="margin-top:var(--space-3)">
+      {{ cert_form.csrf_token }}
+      <div class="form-grid">{{ field(cert_form.name, cls="span-2", placeholder="e.g. ICAG Chartered Accountant") }}{{ field(cert_form.issuer) }}{{ field(cert_form.number) }}{{ field(cert_form.issued_on) }}{{ field(cert_form.expires_on, hint="Leave blank if it doesn't expire.") }}{{ field(cert_form.file, cls="span-2", hint="PDF or image, max 10 MB. HR will verify it.", accept=".pdf,.png,.jpg,.jpeg,.webp") }}</div>
+      <button class="btn btn-primary" type="submit">Add certificate</button></form></details>
+</section>
+<section class="card"><div class="card-header"><h2>My skills</h2></div>
+  {% if skills %}<ul class="list">{% for k in skills %}<li class="list-item" style="justify-content:space-between"><span><strong>{{ k.skill }}</strong>{% if k.note %} <span class="meta">· {{ k.note }}</span>{% endif %}</span><span class="skill-level l{{ k.level }}" title="{{ k.level_label }}">{{ k.level_label }}</span></li>{% endfor %}</ul>
+  {% else %}<div class="card-body small muted">Skills are added as you complete training, or by HR.</div>{% endif %}
+</section>
+</div>
+{% endblock %}

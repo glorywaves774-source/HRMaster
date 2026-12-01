@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% block title %}Billing — platform{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Billing</h1><p>Invoices across all organizations (latest 200) and recent Paystack webhooks.</p></div></div>
+<form method="get" action="{{ url_for('billing.platform_invoices_csv') }}" class="card card-body export-bar">
+  <div class="field"><label for="exp-from">Issued from</label><input id="exp-from" type="date" name="from"></div>
+  <div class="field"><label for="exp-to">to</label><input id="exp-to" type="date" name="to"></div>
+  <div class="field"><span class="small muted">CSV with VAT, NHIL and GETFund per invoice, for the VAT return.</span>
+  <button class="btn btn-secondary" type="submit">{{ icon('file-spreadsheet', 'icon-sm') }}Export invoices</button></div>
+</form>
+<div class="kpi-grid">
+  <div class="card stat-card kpi"><span class="stat-label">Paid (listed)</span><div class="stat-value">GH₵ {{ '{:,.2f}'.format(paid_total) }}</div></div>
+  <div class="card stat-card kpi"><span class="stat-label">Outstanding</span><div class="stat-value">GH₵ {{ '{:,.2f}'.format(open_total) }}</div></div>
+  <div class="card stat-card kpi"><span class="stat-label">Invoices</span><div class="stat-value">{{ invoices|length }}</div></div>
+</div>
+<section class="card">
+  {% if invoices %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Invoice</th><th>Organization</th><th>Date</th><th>Plan</th><th class="num">Total (GH₵)</th><th>Status</th></tr></thead>
+    <tbody>{% for i in invoices %}<tr>
+      <td><a href="{{ url_for('billing.platform_invoice', iid=i.id) }}">{{ i.number }}</a></td>
+      <td>{% set o = orgs.get(i.organization_id) %}{% if o %}<a href="{{ url_for('platform.organization', org_id=o.id) }}">{{ o.name }}</a>{% endif %}</td>
+      <td class="nowrap">{{ i.issue_date.strftime('%d %b %Y') }}</td><td>{{ PLANS[i.upgrade_to or i.plan].name }}{% if i.kind == 'upgrade' %} upgrade{% endif %}</td>
+      <td class="num">{{ '{:,.2f}'.format(i.total) }}</td>
+      <td>{% if i.status == 'paid' %}{{ badge('Paid', 'success') }}{% elif i.status == 'open' %}{{ badge('Open', 'warning') }}{% else %}{{ badge('Void', 'neutral') }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state('receipt', 'No invoices yet', 'Invoices appear when trials end and subscriptions renew.') }}{% endif %}
+</section>
+<section class="card">
+  <div class="card-header"><div><h2>Recent webhooks</h2></div></div>
+  {% if events %}<div class="table-wrap"><table class="table"><thead><tr><th>Received</th><th>Event</th><th>Reference</th><th>Signature</th><th>Outcome</th></tr></thead>
+  <tbody>{% for e in events %}<tr><td class="nowrap">{{ e.received_at.strftime('%d %b %H:%M') }}</td><td>{{ e.event }}</td><td>{{ e.reference or '—' }}</td><td>{{ badge('Valid', 'success') if e.signature_valid else badge('Invalid', 'danger') }}</td><td>{{ e.outcome }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="card-body small muted">No webhooks received yet.</div>{% endif %}
+</section>
+{% endblock %}

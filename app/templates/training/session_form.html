@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit session' if s else 'Schedule a training session' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Training', url_for('training.index')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+{% if form.programme_id.choices|length <= 1 %}
+<div class="alert alert-info">{{ icon('info') }}<div>Create a training programme first. <a href="{{ url_for('training.new_programme') }}">New programme</a></div></div>
+{% endif %}
+<form method="post" class="card" style="max-width:860px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">
+      {{ field(form.programme_id, cls="span-2") }}
+      {{ field(form.start_date) }}{{ field(form.end_date) }}
+      {{ field(form.venue, placeholder="e.g. Head office boardroom, Accra") }}{{ field(form.trainer) }}
+      {{ field(form.capacity, inputmode="numeric", hint="Blank for no limit. Extra nominations go on a waiting list.") }}{{ field(form.fixed_cost, inputmode="decimal", hint="GH₵ — venue, facilitator fee. Shared across attendees in reports.") }}
+      {{ field(form.notes, cls="span-2", rows=2) }}
+    </div>
+    <label class="checkbox">{{ form.open_for_requests() }} {{ form.open_for_requests.label.text }}</label>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('training.session', sid=s.id) if s else url_for('training.index') }}">Cancel</a><button class="btn btn-primary" type="submit">Save session</button></div>
+</form>
+{% endblock %}

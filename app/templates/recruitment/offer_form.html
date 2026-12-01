@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}Offer · {{ app.candidate.full_name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index')), (app.vacancy.title, url_for('recruitment.vacancy', vacancy_id=app.vacancy_id)), (app.candidate.full_name, url_for('recruitment.application', app_id=app.id)), ('Offer', None)]) }}
+<div class="page-header"><div><h1>Offer for {{ app.candidate.full_name }}</h1><p>Saved as a draft first. You can preview the letter before issuing it.</p></div></div>
+<form method="post" class="card" style="max-width:860px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.position_id) }}{{ field(form.department_id) }}{{ field(form.employment_type) }}{{ field(form.basic_salary, inputmode="decimal", hint=(current_user.organization.currency ~ ' per month, before PAYE and SSNIT.' ~ ((' Advertised range ' ~ money(app.vacancy.salary_min) ~ '–' ~ money(app.vacancy.salary_max) ~ '.') if app.vacancy.salary_min and app.vacancy.salary_max else ''))) }}{{ field(form.start_date) }}{{ field(form.probation_months, inputmode="numeric") }}{{ field(form.expires_on, hint="The response link stops working after this date.") }}</div>
+    {{ field(form.extra_terms, rows=4, hint="E.g. allowances, working hours, reporting line. Plain text.") }}
+    <div class="form-grid">{{ field(form.signatory_name) }}{{ field(form.signatory_title) }}</div>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('recruitment.application', app_id=app.id) }}">Cancel</a><button class="btn btn-primary" type="submit">Save draft offer</button></div>
+</form>
+{% endblock %}

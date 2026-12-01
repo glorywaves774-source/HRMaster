@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}{{ 'Edit ' ~ leave_type.name if leave_type else 'New leave type' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave policies', url_for('leave.types')), (leave_type.name if leave_type else 'New leave type', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit ' ~ leave_type.name if leave_type else 'New leave type' }}</h1>{% if leave_type and leave_type.legal_note %}<p>{{ leave_type.legal_note }}</p>{% endif %}</div></div>
+<form method="post" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.name) }}{{ field(form.code, style="text-transform:uppercase") }}{{ field(form.unit) }}{{ field(form.color, maxlength=7) }}</div>
+    <label class="checkbox">{{ form.paid() }} {{ form.paid.label.text }}</label>
+    <div class="form-grid">{{ field(form.accrual) }}{{ field(form.annual_entitlement, inputmode="decimal", hint="For yearly balances.") }}{{ field(form.max_days_per_request, inputmode="decimal") }}{{ field(form.max_carry_over, inputmode="decimal") }}{{ field(form.eligible_after_months, inputmode="numeric", hint="0 = available from the start, pro-rated.") }}{{ field(form.min_notice_days, inputmode="numeric") }}{{ field(form.gender) }}</div>
+    <label class="checkbox">{{ form.requires_attachment() }} {{ form.requires_attachment.label.text }}</label>
+    <label class="checkbox">{{ form.requires_hr_approval() }} {{ form.requires_hr_approval.label.text }}</label>
+    <label class="checkbox">{{ form.allow_negative() }} {{ form.allow_negative.label.text }}</label>
+    {{ field(form.description, rows=2) }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('leave.types') }}">Cancel</a><button class="btn btn-primary" type="submit">Save leave type</button></div>
+</form>
+{% endblock %}

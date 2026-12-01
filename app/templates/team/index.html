@@ -1,0 +1,93 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, avatar, status_badge, badge, pagination, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Users & roles{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Users & roles', None)]) }}
+<div class="page-header">
+  <div><h1>Users & roles</h1><p>People who can sign in to your workspace, and what each of them can do.</p></div>
+  {% if current_user.has_permission('users.invite') %}
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('team.invite') }}">{{ icon('user-plus') }}Invite user</a></div>
+  {% endif %}
+</div>
+
+<section class="card">
+  <form class="table-toolbar" method="get" role="search">
+    <div class="search">{{ icon('search', 'icon-sm') }}<input type="search" name="q" value="{{ q }}" placeholder="Search name or email" aria-label="Search users"></div>
+    <select name="role" data-autosubmit aria-label="Filter by role">
+      <option value="">All roles</option>
+      {% for r in roles %}<option value="{{ r.key }}" {% if r.key == role_key %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select>
+    <select name="status" data-autosubmit aria-label="Filter by status">
+      <option value="">Any status</option>
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+      <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Deactivated</option>
+    </select>
+    {% if q or role_key or status %}<a class="btn btn-ghost btn-sm" href="{{ url_for('team.index') }}">Clear</a>{% endif %}
+  </form>
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table table-stack">
+      <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th>{% if role_forms %}<th class="actions"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for u in page.items %}
+        <tr>
+          <td class="cell-primary"><div class="cell-user">{{ avatar(u) }}<div><div><strong>{{ u.full_name }}</strong>{% if u.id == current_user.id %} <span class="muted small">(you)</span>{% endif %}</div><div class="meta">{{ u.email }}</div></div></div></td>
+          <td data-label="Role">
+            {% if role_forms and can_manage(u) %}
+              <form method="post" action="{{ url_for('team.change_role', user_id=u.id) }}" class="flex gap-2" data-no-loading>
+                {% set f = role_forms[u.id] %}{{ f.csrf_token }}
+                {{ f.role(class_="select", style="height:34px;max-width:230px", **{"aria-label": "Role for " ~ u.full_name, "data-autosubmit": ""}) }}
+                <noscript><button class="btn btn-secondary btn-sm" type="submit">Save</button></noscript>
+              </form>
+            {% else %}{{ u.role.name }}{% endif %}
+          </td>
+          <td data-label="Status">{{ status_badge('active' if u.active else 'inactive') }}{% if u.is_locked %} {{ badge('Locked', 'warning') }}{% endif %}</td>
+          <td data-label="Last sign-in" class="small muted">{{ u.last_login_at|dt if u.last_login_at else 'Never' }}</td>
+          {% if role_forms %}
+          <td class="actions">
+            {% if can_manage(u) %}
+              {% if u.active %}
+                {{ post_button(url_for('team.deactivate', user_id=u.id), 'Deactivate', 'user-x', 'btn-ghost btn-sm', confirm=u.full_name ~ ' will be signed out and will no longer be able to sign in. You can reactivate them later.', confirm_title='Deactivate user?') }}
+              {% else %}
+                {{ post_button(url_for('team.reactivate', user_id=u.id), 'Reactivate', 'rotate-ccw', 'btn-secondary btn-sm') }}
+              {% endif %}
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'team.index') }}
+  {% else %}
+    {{ empty_state('users', 'No users found', 'Try a different search or filter.') }}
+  {% endif %}
+</section>
+
+{% if invitations %}
+<section class="card">
+  <div class="card-header"><div><h2>Invitations</h2><p>People who have been invited but have not joined yet.</p></div></div>
+  <div class="table-wrap">
+    <table class="table table-stack">
+      <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Expires</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for inv in invitations %}
+        <tr>
+          <td class="cell-primary"><strong>{{ inv.email }}</strong>{% if inv.full_name %}<div class="meta small muted">{{ inv.full_name }}</div>{% endif %}</td>
+          <td data-label="Role">{{ inv.role.name }}</td>
+          <td data-label="Status">{{ status_badge(inv.status) }}</td>
+          <td data-label="Expires" class="small muted">{{ inv.expires_at|dt }}</td>
+          <td class="actions">
+            {% if inv.status == 'pending' and current_user.has_permission('users.invite') %}
+              {{ post_button(url_for('team.revoke_invitation', inv_id=inv.id), 'Revoke', 'ban', 'btn-ghost btn-sm', confirm='The invitation link for ' ~ inv.email ~ ' will stop working.', confirm_title='Revoke invitation?') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

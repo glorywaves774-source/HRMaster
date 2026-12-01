@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs with context %}
+{% block title %}Employee relations {{ year }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Employee relations', url_for('relations.index')), ('Report', None)]) }}
+<div class="page-header"><div><h1>Employee relations {{ year }}</h1><p>Cases opened in {{ year }} that you have access to. Use it to spot patterns — a department, a category or a type of outcome.</p></div>
+  <div class="page-actions"><form method="get" class="inline-form"><select name="year" class="input-sm" data-autosubmit aria-label="Year">{% for y in range(year + 1, year - 5, -1) %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></form>
+    <a class="btn btn-secondary" href="{{ url_for('relations.report_csv', year=year) }}">{{ icon('download', 'icon-sm') }}CSV</a></div></div>
+<div class="grid grid-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Cases opened</span><span class="stat-icon">{{ icon('folder-open') }}</span></div><div class="stat-value">{{ r.total }}</div><div class="stat-meta">{{ r.disciplinary }} disciplinary · {{ r.grievance }} grievance</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Decided</span><span class="stat-icon">{{ icon('gavel') }}</span></div><div class="stat-value">{{ r.decided }}</div><div class="stat-meta">{% if r.avg_days is not none %}{{ r.avg_days }} days on average{% else %}—{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Appealed</span><span class="stat-icon">{{ icon('rotate-ccw') }}</span></div><div class="stat-value">{{ r.appealed }}</div><div class="stat-meta">{{ r.overturned }} varied or overturned</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Appeal success</span><span class="stat-icon">{{ icon('scale') }}</span></div><div class="stat-value">{{ ((r.overturned / r.appealed * 100)|round|int ~ '%') if r.appealed else '—' }}</div><div class="stat-meta">a high rate can signal weak first decisions</div></div>
+</div>
+{% if r.total %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-header"><h2>By category</h2></div><div class="table-wrap"><table class="table"><thead><tr><th>Type</th><th>Category</th><th class="num">Cases</th></tr></thead><tbody>
+    {% for (k, label), n in r.by_category %}<tr><td>{{ k|capitalize }}</td><td>{{ label }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table></div></section>
+  <div>
+  <section class="card"><div class="card-header"><h2>Outcomes</h2></div>
+    {% if r.by_outcome %}<ul class="list">{% for label, n in r.by_outcome %}<li class="list-item" style="justify-content:space-between"><span>{{ label }}</span><strong>{{ n }}</strong></li>{% endfor %}</ul>{% else %}<div class="card-body small muted">No decisions yet.</div>{% endif %}</section>
+  <section class="card"><div class="card-header"><h2>By department</h2></div>
+    <ul class="list">{% for name, n in r.by_department %}<li class="list-item" style="justify-content:space-between"><span>{{ name }}</span><strong>{{ n }}</strong></li>{% endfor %}</ul></section>
+  </div>
+</div>
+{% else %}<section class="card">{{ empty_state('chart-column', 'No cases in ' ~ year, 'Figures appear here as cases are opened.') }}</section>{% endif %}
+{% endblock %}

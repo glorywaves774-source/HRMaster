@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}{{ req.title }} · {{ req.employee.full_name }}{% endblock %}
+{% block content %}
+{% set e = req.employee %}
+{{ breadcrumbs([('HR requests', url_for('hrdesk.index')), (req.title ~ ' · ' ~ e.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(e, 'avatar-lg') }}<div><h1>{{ req.title }}</h1><p>{{ e.full_name }} · {{ e.employee_number }}{% if e.position %} · {{ e.position.title }}{% endif %} · sent {{ req.created_at|dt }}</p></div></div>
+  <div class="page-actions">{{ badge(req_labels[req.status], req_tones[req.status]) }}</div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Request</h2></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Type</dt><dd>{{ req.kind_label }}</dd>
+        {% if req.addressee %}<dt>Addressed to</dt><dd>{{ req.addressee }}</dd>{% endif %}
+        {% if req.purpose %}<dt>Purpose</dt><dd>{{ req.purpose }}</dd>{% endif %}
+        {% if req.details %}<dt>Details</dt><dd>{{ req.details|paragraphs }}</dd>{% endif %}
+      </dl></div>
+    </section>
+    {% if req.status == 'open' and can_handle and req.is_letter %}
+    <section class="card">
+      <div class="card-header"><h2>Issue letter</h2>{% if preview %}<a class="btn btn-ghost btn-sm" href="{{ url_for('hrdesk.letter_preview', req_id=req.id) }}" target="_blank" rel="noopener">{{ icon('eye', 'icon-sm') }}Preview</a>{% endif %}</div>
+      {% if preview %}
+      <div class="card-body small muted">The letter will state: {{ preview.employee_name }} · {{ preview.position or 'no position' }} · since {{ preview.hire_date }} · {{ preview.employment_type }}{% if preview.salary %} · basic salary {{ preview.currency }} {{ money(preview.salary) }}{% endif %}. Check the employee record is correct before issuing — the letter is frozen once issued.</div>
+      <form method="post" class="card-body form card-section" novalidate data-confirm="A reference number will be allocated and the employee notified. Issued letters can't be edited." data-confirm-title="Issue this letter?" data-confirm-ok="Issue letter">
+        {{ letter_form.csrf_token }}<input type="hidden" name="action" value="issue">
+        <div class="form-grid">{{ field(letter_form.signatory_name) }}{{ field(letter_form.signatory_title) }}</div>
+        {{ field(letter_form.extra, rows=3) }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('file-text', 'icon-sm') }}Issue letter</button></div>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if req.status == 'open' and can_handle %}
+    <section class="card">
+      <div class="card-header"><h2>{{ 'Decline' if req.is_letter else 'Respond' }}</h2></div>
+      <form method="post" enctype="multipart/form-data" class="card-body form" novalidate>
+        {{ resp_form.csrf_token }}
+        {{ field(resp_form.response, rows=4, label=('Reason for declining' if req.is_letter else 'Response to the employee')) }}
+        {% if not req.is_letter %}{{ field(resp_form.attachment, hint="Optional, e.g. a copy of the contract.") }}{% endif %}
+        <div class="flex gap-2" style="flex-wrap:wrap">
+          {% if not req.is_letter %}<button class="btn btn-primary" type="submit" name="action" value="respond">{{ icon('send', 'icon-sm') }}Send and complete</button>{% endif %}
+          <button class="btn btn-secondary" type="submit" name="action" value="decline">Decline</button></div>
+      </form>
+    </section>
+    {% elif req.status == 'open' %}
+    <div class="alert alert-info">{{ icon('lock') }}<p>{% if e.user_id == current_user.id %}You can't process your own request.{% else %}Salary letters need someone with access to restricted data.{% endif %}</p></div>
+    {% endif %}
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Outcome</h3></div>
+      <div class="card-body">
+        {% if req.status == 'open' %}<p class="muted small">Waiting for HR.</p>
+        {% else %}<p>{{ req_labels[req.status] }}{% if req.handled_by %} by {{ req.handled_by.full_name }}{% endif %}{% if req.completed_at %} · {{ req.completed_at|dt }}{% endif %}</p>{% endif %}
+        {% if req.letter %}<p><span class="mono">{{ req.reference }}</span></p><a class="btn btn-secondary" href="{{ url_for('ess.letter', req_id=req.id) }}">{{ icon('file-text', 'icon-sm') }}View issued letter</a>{% endif %}
+        {% if req.response %}<div class="response-box">{{ req.response|paragraphs }}</div>{% endif %}
+        {% if req.response_file %}<a class="btn btn-ghost btn-sm" href="{{ url_for('ess.request_attachment', req_id=req.id) }}">{{ icon('download', 'icon-sm') }}{{ req.response_file.filename }}</a>{% endif %}
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

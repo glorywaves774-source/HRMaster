@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, badge with context %}
+{% block title %}E-mail & SMS{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>E-mail & SMS</h1><p>How HRMaster+ reaches your staff outside the app. Everyone chooses what they receive in their own notification settings.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('messaging.delivery_log') }}">{{ icon('list', 'icon-sm') }}Delivery log</a></div></div>
+<div class="kpi-grid">
+  <div class="card stat-card kpi"><span class="stat-label">E-mails sent</span><div class="stat-value">{{ (stats.get('email') or {}).get('sent', 0) }}</div><div class="stat-meta">{{ (stats.get('email') or {}).get('queued', 0) }} queued · {{ (stats.get('email') or {}).get('failed', 0) }} failed</div></div>
+  <div class="card stat-card kpi"><span class="stat-label">SMS this month</span><div class="stat-value">{{ sms_used }}</div><div class="stat-meta">of {{ s.sms_monthly_limit }} allowed</div></div>
+  <div class="card stat-card kpi"><span class="stat-label">E-mail service</span><div class="stat-value">{{ email_backend|capitalize }}</div><div class="stat-meta">{{ email_from or 'no sender address set' }}</div></div>
+  <div class="card stat-card kpi"><span class="stat-label">SMS gateway</span><div class="stat-value">{{ 'Not set up' if sms_backend == 'none' else sms_backend|capitalize }}</div><div class="stat-meta">Configured by the platform operator</div></div>
+</div>
+{% if email_backend in ('console', 'none') %}<div class="alert alert-warning">{{ icon('triangle-alert') }}<p>E-mail is not connected to a delivery service on this server ({{ email_backend }}), so messages are only written to the server log. The platform operator sets <code>RESEND_API_KEY</code> or SMTP details.</p></div>{% endif %}
+<div class="grid grid-main-aside">
+  <form method="post" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-header"><div><h2>Settings</h2></div></div>
+    <div class="card-body form">
+      <label class="checkbox">{{ form.email_enabled() }} {{ form.email_enabled.label.text }}</label>
+      <p class="small muted settings-note">Account e-mails (invitations, password resets, security notices) are always sent.</p>
+      <div class="form-grid">
+        {{ field(form.sender_name, hint='Shown as the sender, e.g. “Kente Logistics HR”.', placeholder=current_user.organization.name ~ ' HR') }}
+        {{ field(form.reply_to, hint='Replies go here, e.g. hr@yourcompany.com.gh.') }}
+      </div>
+      <div class="form-divider" role="separator"></div>
+      <label class="checkbox">{{ form.sms_enabled() }} {{ form.sms_enabled.label.text }}</label>
+      <div class="form-grid">
+        {{ field(form.sms_sender_id, hint='Up to 11 characters, registered with the SMS provider.', placeholder='KENTEHR') }}
+        {{ field(form.sms_monthly_limit, hint='Further SMS are skipped until next month.') }}
+      </div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}Save settings</button></div>
+  </form>
+  <form method="post" action="{{ url_for('messaging.send_test') }}" class="card" novalidate>
+    {{ tform.csrf_token }}
+    <div class="card-header"><div><h2>Send a test</h2><p class="small muted">Check delivery end to end.</p></div></div>
+    <div class="card-body form">
+      {{ field(tform.channel) }}
+      {{ field(tform.to, placeholder='you@company.com or 024 000 0000', value=current_user.email) }}
+    </div>
+    <div class="card-footer"><button class="btn btn-secondary" type="submit">{{ icon('send', 'icon-sm') }}Send test</button></div>
+  </form>
+</div>
+{% endblock %}

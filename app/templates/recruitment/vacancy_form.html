@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit vacancy' if vacancy and vacancy.id else 'New vacancy' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1>{% if vacancy and vacancy.id %}<p class="mono">{{ vacancy.reference }}</p>{% endif %}</div></div>
+<form method="post" class="card" style="max-width:920px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.title, cls="span-2", placeholder="e.g. Accounts Officer") }}{{ field(form.position_id, hint="Links the hire to your structure and establishment.") }}{{ field(form.department_id) }}{{ field(form.employment_type) }}{{ field(form.location) }}{{ field(form.openings, inputmode="numeric") }}{{ field(form.closing_date) }}</div>
+    {{ field(form.description, rows=8, hint="Plain text. Leave a blank line between paragraphs.") }}
+    {{ field(form.requirements, rows=6, hint="Qualifications, experience and skills.") }}
+    <div class="form-grid">{{ field(form.salary_min, inputmode="decimal") }}{{ field(form.salary_max, inputmode="decimal") }}</div>
+    <label class="checkbox">{{ form.show_salary() }} {{ form.show_salary.label.text }}</label>
+    <label class="checkbox">{{ form.is_public() }} {{ form.is_public.label.text }}</label>
+    <div class="form-grid">{{ field(form.hiring_manager_id, hint="Can see and move applicants for this vacancy.") }}{{ field(form.criteria, rows=5, hint="Each interviewer rates every criterion from 1 to 5.") }}</div>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('recruitment.vacancy', vacancy_id=vacancy.id) if vacancy and vacancy.id else url_for('recruitment.index') }}">Cancel</a>
+    <button class="btn btn-secondary" type="submit">{{ 'Save' if vacancy and vacancy.id and vacancy.status != 'draft' else 'Save draft' }}</button>
+    {% if not (vacancy and vacancy.id) or vacancy.status == 'draft' %}<button class="btn btn-primary" type="submit" name="publish" value="1">{{ icon('send', 'icon-sm') }}Save and publish</button>{% endif %}</div>
+</form>
+{% endblock %}

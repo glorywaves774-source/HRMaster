@@ -1,0 +1,32 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon, brand_mark with context %}
+{% from "reports/_macros.html" import kpis, chart_card, result_table with context %}
+{% block title %}{{ r.title }} — print{% endblock %}
+{% block body_class %}report-print{% endblock %}
+{% block html_attrs %} data-force-light{% endblock %}
+{% block head_scripts %}<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>{% endblock %}
+{% block body %}
+<main id="main" class="print-page">
+  <div class="print-toolbar no-print">
+    <button type="button" class="btn btn-primary" data-print>{{ icon('printer', 'icon-sm') }}Print or save as PDF</button>
+    <span class="small muted">Choose “Save as PDF” in the print dialog to keep a PDF copy.</span>
+  </div>
+  <header class="print-head">
+    <div>
+      <p class="print-org">{{ org.name }}</p>
+      <h1>{{ r.title }}</h1>
+      <p class="muted">{{ r.filters|join(' · ') }}</p>
+    </div>
+    <div class="print-meta small muted">
+      {% if run is defined and run %}Scheduled copy · {{ run.created_at.strftime('%d %b %Y %H:%M') }} UTC{% else %}Generated {{ r.generated_at[:16].replace('T', ' ') }} UTC{% endif %}<br>
+      Prepared for {{ current_user.full_name }} · Confidential
+    </div>
+  </header>
+  {{ kpis(r) }}
+  <div class="chart-grid">{% for c in r.charts %}{{ chart_card(c, printing=True) }}{% endfor %}</div>
+  {% for t in r.tables %}{{ result_table(t) }}{% endfor %}
+  {% if r.notes %}<section class="print-notes small">{% for n in r.notes %}<p>{{ n }}</p>{% endfor %}</section>{% endif %}
+  <footer class="print-foot small muted">HRMaster+ · {{ org.name }} · Contains personal data — handle under the Data Protection Act, 2012 (Act 843).</footer>
+</main>
+{% endblock %}

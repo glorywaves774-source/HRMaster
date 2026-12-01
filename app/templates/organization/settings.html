@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs, status_badge with context %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Settings', None)]) }}
+<div class="page-header"><div><h1>Settings</h1><p>Manage how {{ org.name }} appears and operates in HRMaster+.</p></div></div>
+{% include "organization/_tabs.html" %}
+<div class="grid grid-main-aside">
+  <form method="post" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-header"><div><h2>Organization profile</h2><p>Used on payslips, letters and reports.</p></div></div>
+    <div class="card-body form">
+      <div class="form-grid">
+        {{ field(form.name, cls="span-2") }}
+        <div class="field"><label for="org_type">Organization type</label>
+          <select id="org_type" name="{{ form.org_type.name }}">{% for v, l, _ in org_types %}<option value="{{ v }}" {% if form.org_type.data == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        </div>
+        {{ field(form.size_band) }}
+        {{ field(form.industry) }}
+        {{ field(form.country_code) }}
+        {{ field(form.currency) }}
+        {{ field(form.timezone) }}
+        {{ field(form.email, autocomplete="email") }}
+        {{ field(form.phone, autocomplete="tel") }}
+        {{ field(form.website, cls="span-2", placeholder="https://") }}
+        {{ field(form.address, cls="span-2", rows=3) }}
+      </div>
+    </div>
+    <div class="card-footer"><button type="submit" class="btn btn-primary">Save changes</button></div>
+  </form>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Workspace</h3></div>
+      <div class="card-body">
+        <dl class="kv" style="grid-template-columns:110px 1fr">
+          <dt>Workspace ID</dt><dd class="mono">{{ org.slug }}</dd>
+          <dt>Status</dt><dd>{{ status_badge(org.status) }}</dd>
+          <dt>Plan</dt><dd>{{ org.plan_info.name }}</dd>
+          {% if org.trial_ends_at %}<dt>Trial ends</dt><dd>{{ org.trial_ends_at|date }}</dd>{% endif %}
+          <dt>Created</dt><dd>{{ org.created_at|date }}</dd>
+        </dl>
+        <p class="small muted mt-4 mb-0">Plan changes and billing open with the Subscription module (Stage 18).</p>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-header"><div><h3>Employee numbering</h3><p>Next number: <span class="mono">{{ org.number_prefix }}-{{ '%04d' % ((org.employee_number_seq or 0) + 1) }}</span></p></div></div>
+      <form method="post" action="{{ url_for('organization.numbering') }}" class="card-body form">
+        {{ numbering.csrf_token }}
+        {{ field(numbering.employee_number_prefix, hint="Letters and numbers, up to 8. Existing numbers are not changed.", style="text-transform:uppercase") }}
+        <div><button class="btn btn-secondary btn-sm" type="submit">Save prefix</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% macro usage_meter(used, allowance, generates) -%}
+{% if generates %}{% set pct = ((used / allowance * 100) if allowance else 100)|round|int %}
+<div class="ai-usage" title="AI requests used by your organization this month"><div class="ack-bar"><span style="--w:{{ [pct, 100]|min }}%"></span></div><span class="small muted">{{ used }} / {{ allowance }} this month</span></div>
+{% else %}<span class="small muted">Search mode — no AI provider configured</span>{% endif %}
+{%- endmacro %}

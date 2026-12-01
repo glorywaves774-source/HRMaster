@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs, post_button, empty_state with context %}
+{% block title %}Delivery log{% endblock %}
+{% block content %}
+{{ breadcrumbs([('E-mail & SMS', url_for('messaging.org_settings')), ('Delivery log', None)]) }}
+<div class="page-header"><div><h1>Delivery log</h1><p>Every e-mail and SMS HRMaster+ sent or tried to send for your organization. Addresses are partly hidden and message bodies are not shown. Entries are deleted after 180 days.</p></div></div>
+<form method="get" class="card filter-row" aria-label="Filter">
+  <select name="channel" data-autosubmit aria-label="Channel"><option value="">All channels</option><option value="email" {% if channel == 'email' %}selected{% endif %}>E-mail</option><option value="sms" {% if channel == 'sms' %}selected{% endif %}>SMS</option></select>
+  <select name="status" data-autosubmit aria-label="Status"><option value="">All statuses</option>{% for st in ('queued', 'sent', 'failed', 'skipped') %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|capitalize }}</option>{% endfor %}</select>
+</form>
+<section class="card">
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>Channel</th><th>To</th><th>Topic</th><th>Subject</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for m in rows %}
+      <tr>
+        <td class="nowrap">{{ m.created_at.strftime('%d %b %H:%M') }}</td>
+        <td>{{ icon('mail' if m.channel == 'email' else 'smartphone', 'icon-sm') }} {{ 'E-mail' if m.channel == 'email' else 'SMS' }}</td>
+        <td>{{ m.to_hint }}</td>
+        <td>{{ (categories.get(m.category) or categories['general'])[0] }}</td>
+        <td class="truncate-cell">{{ m.subject or '—' }}</td>
+        <td>{% if m.status == 'sent' %}{{ badge('Sent', 'success') }}{% elif m.status == 'queued' %}{{ badge('Queued' if not m.attempts else 'Retrying', 'info') }}{% elif m.status == 'failed' %}{{ badge('Failed', 'danger') }}{% else %}{{ badge(m.status|capitalize, 'neutral') }}{% endif %}
+          {% if m.last_error and m.status != 'sent' %}<div class="small muted">{{ m.last_error[:120] }}</div>{% endif %}</td>
+        <td>{% if m.status in ('failed', 'skipped') %}{{ post_button(url_for('messaging.retry_message', mid=m.id), 'Retry', 'rotate-ccw', 'btn-ghost btn-sm') }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if more or page > 1 %}<div class="card-footer">{% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('messaging.delivery_log', page=page - 1, status=status, channel=channel) }}">Newer</a>{% endif %}{% if more %}<a class="btn btn-ghost btn-sm" href="{{ url_for('messaging.delivery_log', page=page + 1, status=status, channel=channel) }}">Older</a>{% endif %}</div>{% endif %}
+  {% else %}{{ empty_state('send', 'Nothing sent yet', 'E-mails and text messages appear here as HRMaster+ sends them.') }}{% endif %}
+</section>
+{% endblock %}

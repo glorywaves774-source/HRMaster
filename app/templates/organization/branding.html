@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs, post_button, brand_mark with context %}
+{% block title %}Branding{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Settings', url_for('organization.settings') if current_user.has_permission('org.settings') else None), ('Branding', None)]) }}
+<div class="page-header"><div><h1>Settings</h1><p>Personalize your workspace with your logo and colour.</p></div></div>
+{% include "organization/_tabs.html" %}
+<div class="grid grid-main-aside">
+  <form method="post" enctype="multipart/form-data" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-header"><div><h2>Logo & colour</h2><p>Shown in the sidebar and, later, on payslips and letters.</p></div></div>
+    <div class="card-body form">
+      <div class="flex items-center gap-4">
+        {% if org.logo_file_id %}
+          <img class="logo-preview" src="{{ url_for('organization.logo') }}?v={{ org.logo_file_id }}" alt="{{ org.name }} logo">
+        {% else %}
+          <span class="brand-mark" style="width:72px;height:72px;font-size:28px;border-radius:var(--radius-lg);{% if org.brand_color %}background:{{ org.brand_color }}{% endif %}">{{ org.name[:1]|upper }}</span>
+        {% endif %}
+        <div class="small muted">PNG, JPEG or WebP, up to 1 MB.<br>Square images work best. Images are re-encoded and metadata is removed.</div>
+      </div>
+      {{ field(form.logo, accept="image/png,image/jpeg,image/webp") }}
+      <div class="field {% if form.brand_color.errors %}has-error{% endif %}">
+        <label for="brand_color">Brand colour</label>
+        <div class="flex gap-2 items-center">
+          {{ form.brand_color(placeholder="#0B1F3A", style="max-width:160px", maxlength=7) }}
+          <span class="small muted">Hex value used for your workspace mark.</span>
+        </div>
+        {% for e in form.brand_color.errors %}<span class="error">{{ e }}</span>{% endfor %}
+      </div>
+    </div>
+    <div class="card-footer">
+      <button type="submit" class="btn btn-primary">Save branding</button>
+    </div>
+  </form>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Preview</h3></div>
+      <div class="card-body">
+        <div class="sidebar-brand" style="padding:0">{{ brand_mark(org) }}<div class="brand-text"><div class="brand-name">{{ org.name }}</div><div class="brand-sub">{{ org.type_label }}</div></div></div>
+        {% if org.logo_file_id %}
+        <div class="mt-4">{{ post_button(url_for('organization.remove_logo'), 'Remove logo', 'trash-2', 'btn-danger-soft btn-sm', confirm='The logo will be removed from your workspace.', confirm_title='Remove logo?') }}</div>
+        {% endif %}
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

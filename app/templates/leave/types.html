@@ -1,0 +1,32 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% from "leave/_macros.html" import type_dot with context %}
+{% block title %}Leave policies{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave overview', url_for('leave.overview')), ('Leave policies', None)]) }}
+<div class="page-header">
+  <div><h1>Leave policies</h1><p>Leave types, entitlements and approval rules for your organization.</p></div>
+  <div class="page-actions">
+    {% if can_load %}{{ post_button(url_for('leave.load_defaults'), 'Load Ghana defaults', 'landmark', 'btn-secondary') }}{% endif %}
+    <a class="btn btn-primary" href="{{ url_for('leave.new_type') }}">{{ icon('plus') }}New leave type</a>
+  </div>
+</div>
+{% if can_load %}
+<div class="alert alert-info">{{ icon('info') }}<p>Ghana defaults follow the <strong>Labour Act, 2003 (Act 651)</strong>: at least 15 working days of annual leave after 12 months' service, and at least 12 weeks' maternity leave (two more for abnormal or multiple births). Paternity, sick, compassionate and study leave are not fixed by statute: the defaults are common policy, so align them with your contracts and any collective agreement. A Labour Bill proposing 14 weeks' maternity leave and statutory paternity leave had not been passed as of this release.</p></div>
+{% endif %}
+<section class="card">
+  {% if types %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Leave type</th><th>Entitlement</th><th>Rules</th><th>Approval</th><th class="actions"></th></tr></thead>
+    <tbody>{% for t in types %}<tr {% if t.status == 'archived' %}class="row-muted"{% endif %}>
+      <td class="cell-primary">{{ type_dot(t) }} <strong>{{ t.name }}</strong> <span class="mono small muted">{{ t.code }}</span> {% if not t.paid %}{{ badge('Unpaid', 'neutral', False) }}{% endif %}{% if t.status == 'archived' %}{{ badge('Archived', 'neutral') }}{% endif %}{% if t.legal_note %}<div class="small muted">{{ t.legal_note }}</div>{% endif %}</td>
+      <td data-label="Entitlement" class="small">{% if t.tracks_balance %}{{ d1(t.annual_entitlement) }} {{ t.unit_label }} / year{% if t.accrual == 'monthly' %} (monthly){% endif %}{% if t.max_carry_over %}<br>carry over ≤ {{ d1(t.max_carry_over) }}{% endif %}{% else %}≤ {{ d1(t.max_days_per_request) }} {{ t.unit_label }} per request{% endif %}</td>
+      <td data-label="Rules" class="small">{% if t.gender != 'any' %}{{ t.gender|capitalize }} only · {% endif %}{% if t.eligible_after_months %}after {{ t.eligible_after_months }} months · {% endif %}{% if t.min_notice_days %}{{ t.min_notice_days }} days' notice · {% endif %}{% if t.requires_attachment %}document required{% endif %}</td>
+      <td data-label="Approval" class="small">Line manager{% if t.requires_hr_approval %} → HR{% endif %}</td>
+      <td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('leave.edit_type', tid=t.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+        {% if t.status == 'active' %}{{ post_button(url_for('leave.archive_type', tid=t.id, action='archive'), 'Archive', None, 'btn-ghost btn-sm', confirm='Employees will no longer be able to request this leave. Existing requests are kept.', confirm_title='Archive leave type?') }}
+        {% else %}{{ post_button(url_for('leave.archive_type', tid=t.id, action='restore'), 'Restore', None, 'btn-ghost btn-sm') }}{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('calendar-days', 'No leave types yet', 'Load the Ghana defaults or create your own leave types.') }}{% endif %}
+</section>
+{% endblock %}

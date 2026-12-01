@@ -1,0 +1,119 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}API reference{% endblock %}
+{% block body %}
+<header class="site-nav">
+  <a class="brand-row" href="{{ url_for('public.index') }}"><span class="brand-mark">H+</span>HRMaster+</a>
+  <nav class="links" aria-label="Reference"><a href="#auth">Authentication</a><a href="#endpoints">Endpoints</a><a href="#webhooks">Webhooks</a></nav>
+  <div class="cta">
+    <button type="button" class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Toggle dark mode">{{ icon('moon') }}</button>
+    <a class="btn btn-secondary" href="{{ url_for('api_v1.openapi') }}">{{ icon('braces', 'icon-sm') }}OpenAPI</a>
+  </div>
+</header>
+<main class="docs" id="main">
+  <aside class="docs-toc" aria-label="Contents">
+    <a href="#auth">Authentication</a><a href="#scopes">Permissions</a><a href="#conventions">Conventions</a><a href="#errors">Errors</a>
+    <span class="docs-toc-label">Endpoints</span>{% for g in groups %}<a href="#{{ g|lower }}">{{ g }}</a>{% endfor %}
+    <span class="docs-toc-label">Webhooks</span><a href="#webhooks">Events</a><a href="#signatures">Signatures</a>
+  </aside>
+  <article class="docs-body">
+    <h1>HRMaster+ API <span class="badge badge-info no-dot">v1</span></h1>
+    <p class="lead">A JSON REST API for your HRMaster+ workspace — employees, structure, leave, attendance and payroll — plus webhooks that tell your systems when things change. Available on the Business and Enterprise plans.</p>
+    <pre class="code-block">Base URL  {{ base }}</pre>
+
+    <h2 id="auth">Authentication</h2>
+    <p>An administrator creates keys under <strong>Integrations → API keys</strong>. Send the key in the <span class="mono">Authorization</span> header on every request. Keys are shown once; HRMaster+ stores only a fingerprint.</p>
+    <pre class="code-block">curl {{ base }}/employees?limit=20 \
+  -H "Authorization: Bearer hrm_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"</pre>
+    <ul>
+      <li>A key belongs to one organization and sees only its data.</li>
+      <li>Changes made through the API are recorded in the audit log under the person who created the key, with the key's prefix.</li>
+      <li>A key stops working when revoked or expired, when its creator is deactivated or no longer manages integrations, when the workspace is suspended, or if the plan no longer includes the API.</li>
+      <li>Optionally restrict a key to your servers' IP addresses.</li>
+    </ul>
+
+    <h2 id="scopes">Permissions</h2>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Scope</th><th>Allows</th></tr></thead><tbody>
+      {% for k, (label, desc) in scopes.items() %}<tr><td class="mono nowrap">{{ k }}</td><td><strong>{{ label }}.</strong> {{ desc }}</td></tr>{% endfor %}
+    </tbody></table></div>
+
+    <h2 id="conventions">Conventions</h2>
+    <ul>
+      <li><strong>JSON</strong> in and out (<span class="mono">Content-Type: application/json</span>), UTF-8. Bodies up to 1 MB.</li>
+      <li><strong>Dates</strong> are <span class="mono">YYYY-MM-DD</span>; times are ISO 8601 in UTC (<span class="mono">2026-11-29T14:05:00Z</span>). <strong>Money</strong> is a decimal string in the organization's currency (<span class="mono">"4500.00"</span>).</li>
+      <li><strong>Pagination</strong>: lists return <span class="mono">{"data": [...], "has_more": true, "next_cursor": "NDI"}</span>. Pass <span class="mono">?cursor=NDI</span> for the next page; <span class="mono">limit</span> is 1–100 (default 50). Results are ordered by id, so new records never shift a page.</li>
+      <li><strong>Idempotency</strong>: send <span class="mono">Idempotency-Key: &lt;unique string&gt;</span> on POST. Retrying with the same key and body within 24 hours returns the first response (with <span class="mono">Idempotent-Replayed: true</span>) instead of creating a duplicate.</li>
+      <li><strong>Rate limit</strong>: 120 requests per minute per key. Every response has <span class="mono">X-RateLimit-Limit</span>, <span class="mono">X-RateLimit-Remaining</span> and <span class="mono">X-RateLimit-Reset</span> (Unix time); over the limit you get <span class="mono">429</span> with <span class="mono">Retry-After</span>.</li>
+      <li><strong>Sensitive fields</strong> (Ghana Card, SSNIT, TIN, salary, bank) appear only for keys with <span class="mono">employees:sensitive</span>; otherwise <span class="mono">"sensitive": null</span>.</li>
+    </ul>
+
+    <h2 id="errors">Errors</h2>
+    <pre class="code-block">{"error": {"code": "validation_error", "message": "“hire_date” is required (YYYY-MM-DD).", "field": "hire_date"}}</pre>
+    <div class="table-wrap"><table class="table"><thead><tr><th>HTTP</th><th>Codes</th><th>Meaning</th></tr></thead><tbody>
+      {% for st, codes, meaning in errors %}<tr><td class="mono">{{ st }}</td><td class="mono small">{{ codes }}</td><td>{{ meaning }}</td></tr>{% endfor %}
+    </tbody></table></div>
+
+    <h2 id="endpoints">Endpoints</h2>
+    {% for g, eps in groups.items() %}
+    <h3 id="{{ g|lower }}">{{ g }}</h3>
+    {% for ep in eps %}
+    <section class="endpoint card">
+      <div class="endpoint-head"><span class="method method-{{ ep.method|lower }}">{{ ep.method }}</span><span class="mono endpoint-path">{{ ep.path }}</span>
+        {% if ep.scope %}<span class="badge badge-neutral no-dot mono">{{ ep.scope }}</span>{% endif %}{% if ep.idempotent %}<span class="badge badge-info no-dot">Idempotency-Key</span>{% endif %}</div>
+      <div class="card-body">
+        <p class="mb-0"><strong>{{ ep.summary }}.</strong> {{ ep.description or '' }}</p>
+        {% if ep.params %}<div class="table-wrap"><table class="table params-table"><tbody>{% for p in ep.params %}<tr><td class="mono nowrap">{{ p.name }}{% if p.required %} <span class="small text-danger">required</span>{% endif %}</td><td class="small muted">{{ p.type }}</td><td class="small">{{ p.description }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+        {% if ep.body %}<p class="small muted mb-0">Request</p><pre class="code-block">{{ ep.body|tojson(indent=2) }}</pre>{% endif %}
+        {% if ep.example %}<p class="small muted mb-0">Response{{ ' (' ~ ep.status ~ ')' if ep.status }}</p><pre class="code-block">{{ ep.example|tojson(indent=2) }}</pre>{% endif %}
+      </div>
+    </section>
+    {% endfor %}{% endfor %}
+    <p class="small muted">Time clocks registered under <strong>Attendance → Time clocks</strong> with a device token can keep posting to <span class="mono">/attendance/punches</span> in their original format (<span class="mono">user_id</span>, <span class="mono">timestamp</span>, <span class="mono">direction</span>).</p>
+
+    <h2 id="webhooks">Webhooks</h2>
+    <p>Add an HTTPS endpoint under <strong>Integrations → Webhooks</strong> and choose events. HRMaster+ POSTs one JSON message per event, within about five minutes of the change.</p>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Event</th><th>When</th></tr></thead><tbody>
+      {% for k, v in events.items() %}<tr><td class="mono nowrap">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+      <tr><td class="mono">ping</td><td>“Send test event” on the endpoint page</td></tr>
+    </tbody></table></div>
+    <pre class="code-block">POST /your/endpoint
+Content-Type: application/json
+HRMaster-Event: leave.approved
+HRMaster-Event-Id: evt_5c1f0d2e9a8b4c7d8e6f1a2b3c4d5e6f
+HRMaster-Delivery: 1841
+HRMaster-Signature: t=1795990000,v1=6a3b…
+
+{"id": "evt_5c1f0d2e9a8b4c7d8e6f1a2b3c4d5e6f", "type": "leave.approved", "api_version": "2026-11-29",
+ "created_at": "2026-12-02T10:05:00Z", "organization": {"id": 5, "name": "Kente Logistics Ltd"},
+ "data": {"leave_request": {"id": 88, "employee": {"id": 42, "employee_number": "EMP-0042", "name": "Akosua Boateng"},
+          "leave_type": {"code": "ANNUAL", "name": "Annual leave"}, "start_date": "2026-12-21",
+          "end_date": "2026-12-31", "days": "7.0", "status": "approved"}}}</pre>
+    <ul>
+      <li>Reply with any <strong>2xx</strong> within 10 seconds. Anything else (or a timeout) is retried after {{ retry_minutes|map('string')|join(', ') }} minutes — {{ retry_minutes|length + 1 }} attempts in all. Redirects are not followed.</li>
+      <li>Retries carry the <strong>same event id</strong>: store ids you have processed and ignore repeats. Order is not guaranteed; use <span class="mono">created_at</span> or fetch the record from the API.</li>
+      <li>An endpoint that keeps failing is turned off and administrators are notified. Events wait until it is turned back on (kept 30 days).</li>
+      <li>Messages contain identifiers, names, statuses and dates — never Ghana Card, SSNIT, TIN, bank or salary details.</li>
+    </ul>
+    <h3 id="signatures">Verifying signatures</h3>
+    <p>Compute an HMAC-SHA256 of <span class="mono">&lt;t&gt;.&lt;raw request body&gt;</span> with your endpoint's signing secret and compare it with <span class="mono">v1</span>. Reject messages older than five minutes.</p>
+    <pre class="code-block">import hashlib, hmac, time
+
+def verify(secret: str, header: str, body: bytes, tolerance=300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    ts = int(parts["t"])
+    if abs(time.time() - ts) > tolerance:
+        return False
+    expected = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, parts.get("v1", ""))</pre>
+    <pre class="code-block">// Node.js (Express: use express.raw({type: "application/json"}) so you get the raw body)
+const crypto = require("crypto");
+function verify(secret, header, rawBody, tolerance = 300) {
+  const parts = Object.fromEntries(header.split(",").map(p => p.split("=")));
+  if (Math.abs(Date.now() / 1000 - Number(parts.t)) > tolerance) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${parts.t}.`).update(rawBody).digest("hex");
+  const a = Buffer.from(expected), b = Buffer.from(parts.v1 || "");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}</pre>
+  </article>
+</main>
+{% endblock %}

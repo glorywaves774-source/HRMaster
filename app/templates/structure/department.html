@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_status, emp_avatar with context %}
+{% block title %}{{ dept.name }}{% endblock %}
+{% block content %}
+{% set crumbs = [('Departments', url_for('structure.departments'))] if current_user.has_permission('employees.view_all') else [('Organization chart', url_for('structure.org_chart'))] %}
+{% for a in trail %}{% set _ = crumbs.append((a.name, url_for('structure.department', dept_id=a.id))) %}{% endfor %}
+{% set _ = crumbs.append((dept.name, None)) %}
+{{ breadcrumbs(crumbs) }}
+<div class="page-header">
+  <div><h1>{{ dept.name }}{% if dept.code %} <span class="mono muted" style="font-size:var(--text-md)">{{ dept.code }}</span>{% endif %}</h1>
+    <p>{{ dept.description or ('Part of ' ~ dept.parent.name if dept.parent else 'Top-level department') }}</p></div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('structure.org_chart', view='people', department=dept.id) }}">{{ icon('network', 'icon-sm') }}Reporting lines</a>
+    {% if current_user.has_permission('structure.manage') %}<a class="btn btn-primary" href="{{ url_for('structure.edit_department', dept_id=dept.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>{% endif %}
+  </div>
+</div>
+<div class="grid grid-4 mb-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Head</span><span class="stat-icon">{{ icon('user-check') }}</span></div>
+    <div style="font-weight:600">{% if dept.head %}<a href="{{ url_for('employees.show', employee_id=dept.head.id) }}">{{ dept.head.full_name }}</a>{% else %}<span class="muted">Not assigned</span>{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Staff</span><span class="stat-icon teal">{{ icon('users') }}</span></div>
+    <div class="stat-value">{{ staff|length }}</div><div class="stat-meta">{{ branch_total }} including sub-departments</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Approved posts</span><span class="stat-icon">{{ icon('briefcase') }}</span></div>
+    <div class="stat-value">{{ positions|map(attribute='establishment')|select|sum }}</div><div class="stat-meta">{{ positions|length }} position(s)</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Vacancies</span><span class="stat-icon teal">{{ icon('user-plus') }}</span></div>
+    <div class="stat-value">{{ vac.values()|select('number')|select('gt', 0)|sum }}</div><div class="stat-meta">Approved posts not yet filled</div></div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Staff ({{ staff|length }})</h2>{% if current_user.has_permission('employees.view_all') %}<a class="small" href="{{ url_for('employees.index', department=dept.id) }}">Open in Employees</a>{% endif %}</div>
+      {% if staff %}
+      <div class="table-wrap"><table class="table table-stack">
+        <thead><tr><th>Employee</th><th>Position</th><th>Supervisor</th><th>Status</th></tr></thead>
+        <tbody>{% for e in staff %}<tr>
+          <td class="cell-primary"><a class="cell-user" href="{{ url_for('employees.show', employee_id=e.id) }}" style="color:inherit;text-decoration:none">{{ emp_avatar(e) }}<div><strong>{{ e.full_name }}</strong><div class="meta mono">{{ e.employee_number }}</div></div></a></td>
+          <td data-label="Position">{{ e.position.title if e.position else '—' }}{% if e.id == dept.head_employee_id %} {{ badge('Head', 'info') }}{% endif %}</td>
+          <td data-label="Supervisor" class="small">{{ e.supervisor.full_name if e.supervisor else '—' }}</td>
+          <td data-label="Status">{{ emp_status(e) }}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% else %}{{ empty_state('users', 'No staff in this department', 'Assign employees to this department from their profile or with bulk reassign.') }}{% endif %}
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Positions & establishment</h3>{% if current_user.has_permission('structure.manage') %}<a class="small" href="{{ url_for('structure.new_position', department=dept.id) }}">Add</a>{% endif %}</div>
+      {% if positions %}
+      <ul class="list">{% for p in positions %}
+        {% set v = vac[p.id] %}
+        <li class="list-item" style="justify-content:space-between"><div><strong>{{ p.title }}</strong><div class="meta">{{ p.grade.code if p.grade else 'No grade' }} · {{ holders.get(p.id, 0) }}{% if p.establishment is not none %} of {{ p.establishment }}{% endif %} filled</div></div>
+          {% if v is none %}<span class="small muted">—</span>{% elif v > 0 %}{{ badge(v ~ ' vacant', 'warning') }}{% elif v < 0 %}{{ badge(-v ~ ' over', 'danger') }}{% else %}{{ badge('Full', 'success') }}{% endif %}</li>
+      {% endfor %}</ul>
+      {% else %}<div class="card-body small muted">No positions are attached to this department.</div>{% endif %}
+    </section>
+    {% if subs %}
+    <section class="card">
+      <div class="card-header"><h3>Sub-departments</h3></div>
+      <ul class="list">{% for s in subs %}<li class="list-item" style="justify-content:space-between"><a href="{{ url_for('structure.department', dept_id=s.id) }}">{{ s.name }}</a><span class="small muted">{{ counts.get(s.id, 0) }} staff</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

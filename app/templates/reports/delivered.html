@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs, post_button, badge with context %}
+{% block title %}Delivered reports{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Reports', url_for('reports.index')), ('Delivered to me', None)]) }}
+<div class="page-header"><div><h1>Delivered to me</h1><p>Copies of scheduled reports, frozen when they ran and computed with your own access. Kept for {{ 400 }} days.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('reports.schedules') }}">{{ icon('calendar-clock', 'icon-sm') }}Scheduled reports</a></div></div>
+<section class="card">
+  {% if runs %}
+  <ul class="list">
+    {% for run in runs %}
+    <li class="list-item">
+      <span class="stat-icon">{{ icon('chart-column') }}</span>
+      <div class="grow"><a href="{{ url_for('reports.run_view', rid=run.id) }}"><strong>{{ run.title }}</strong></a>
+        <div class="small muted">Delivered {{ run.created_at.strftime('%d %b %Y %H:%M') }} UTC{% if run.schedule %} · {{ run.schedule.frequency_label }}{% endif %}</div></div>
+      {% if not run.read_at %}{{ badge('New', 'info') }}{% endif %}
+      {{ post_button(url_for('reports.run_delete', rid=run.id), '', 'trash-2', 'btn-ghost btn-icon btn-sm', confirm='Delete this delivered copy? The schedule keeps running.', confirm_title='Delete copy', confirm_ok='Delete', aria_label='Delete ' ~ run.title) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ empty_state('inbox', 'Nothing delivered yet', 'When a scheduled report runs, your copy appears here and you get a notification.', url_for('reports.schedules'), 'See scheduled reports') }}{% endif %}
+</section>
+{% endblock %}

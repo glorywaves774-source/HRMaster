@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Shifts & schedules{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), ('Shifts & schedules', None)]) }}
+<div class="page-header">
+  <div><h1>Shifts & schedules</h1><p>Working hours, working days, breaks and the tolerance rules used to calculate lateness and overtime.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('attendance.new_schedule') }}">{{ icon('plus') }}New schedule</a></div>
+</div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    {% if schedules %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Schedule</th><th>Hours</th><th>Days</th><th class="num">Break</th><th>Rules</th><th class="num">Staff</th><th class="actions"></th></tr></thead>
+      <tbody>{% for s in schedules %}<tr {% if s.status == 'archived' %}class="row-muted"{% endif %}>
+        <td class="cell-primary"><strong>{{ s.name }}</strong> {% if s.is_default %}{{ badge('Default', 'info') }}{% endif %}{% if s.status == 'archived' %}{{ badge('Archived', 'neutral') }}{% endif %}</td>
+        <td data-label="Hours" class="mono">{{ s.hours_label }}</td>
+        <td data-label="Days">{{ s.days_label }}</td>
+        <td data-label="Break" class="num">{{ s.break_minutes }}m</td>
+        <td data-label="Rules" class="small muted">Late after {{ s.late_grace_minutes }}m · OT from {{ s.overtime_threshold_minutes }}m · {{ fmt_minutes(s.scheduled_minutes) }}/day</td>
+        <td data-label="Staff" class="num">{{ counts.get(s.id, 0) }}{% if s.is_default %}<span class="small muted"> + unassigned</span>{% endif %}</td>
+        <td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.edit_schedule', sid=s.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+          {% if s.status == 'active' %}{{ post_button(url_for('attendance.archive_schedule', sid=s.id, action='archive'), 'Archive', None, 'btn-ghost btn-sm', confirm='Archived schedules cannot be assigned. Existing assignments keep working.', confirm_title='Archive schedule?') }}
+          {% else %}{{ post_button(url_for('attendance.archive_schedule', sid=s.id, action='restore'), 'Restore', None, 'btn-ghost btn-sm') }}{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty_state('calendar-days', 'No schedules yet', 'Create your standard working hours first (e.g. 08:00–17:00, Mon–Fri) and mark it as the default.', url_for('attendance.new_schedule'), 'New schedule') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><div><h3>Assign a shift</h3><p>From a date, for a whole department (incl. sub-departments) or one person. Earlier assignments end the day before.</p></div></div>
+      {% if assign_form.schedule_id.choices|length > 1 %}
+      <form method="post" action="{{ url_for('attendance.assign_schedule') }}" class="card-body form">
+        {{ assign_form.csrf_token }}
+        {{ field(assign_form.schedule_id) }}
+        {{ field(assign_form.department_id) }}
+        {{ field(assign_form.employee_id) }}
+        <div class="form-grid">{{ field(assign_form.start_date) }}{{ field(assign_form.end_date) }}</div>
+        <div><button class="btn btn-primary" type="submit">Assign</button></div>
+      </form>
+      {% else %}<div class="card-body small muted">Create a schedule first.</div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

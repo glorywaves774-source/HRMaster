@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% set title = 'Edit cycle' if cycle and cycle.id else 'New appraisal cycle' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Appraisal cycles', url_for('performance.cycles')), (title, None)]) }}
+<div class="page-header"><div><h1>{{ title }}</h1></div></div>
+<form method="post" class="card" style="max-width:860px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.name, cls="span-2", placeholder="e.g. 2026 Annual appraisal") }}{{ field(form.template_id) }}{{ field(form.department_id, hint="A department includes its sub-departments.") }}{{ field(form.period_start) }}{{ field(form.period_end) }}{{ field(form.objectives_due) }}{{ field(form.self_due) }}{{ field(form.review_due) }}{{ field(form.min_service_months, inputmode="numeric", hint="Newer staff are left out of this cycle.") }}</div>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('performance.cycles') }}">Cancel</a><button class="btn btn-primary" type="submit">Save cycle</button></div>
+</form>
+{% endblock %}

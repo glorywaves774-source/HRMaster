@@ -1,0 +1,223 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs, empty_state with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Appraisal · {{ a.employee.full_name }}{% endblock %}
+{% macro rating_input(name, value, required=False) -%}
+<div class="rating-options" role="radiogroup">{% for n in range(1, 6) %}<label title="{{ rating_labels[n] }}"><input type="radio" name="{{ name }}" value="{{ n }}" {% if value == n %}checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>
+{%- endmacro %}
+{% macro rating_show(v) -%}{% if v %}<span class="rating-chip r{{ v }}" title="{{ rating_labels[v] }}">{{ v }}</span>{% else %}<span class="muted">—</span>{% endif %}{%- endmacro %}
+{% block content %}
+{% set e = a.employee %}
+{% set is_emp = 'employee' in roles %}
+{% set is_rev = has('reviewer', 'hr') %}
+{% set can_obj = editable and a.stage == 'objectives' and has('employee', 'reviewer', 'hr') %}
+{% set self_form = editable and a.stage == 'self_assessment' and is_emp %}
+{% set mgr_form = editable and a.stage == 'manager_review' and is_rev %}
+{% set comps = t.competencies or [] %}
+{{ breadcrumbs([('Performance', url_for('performance.index')), (a.cycle.name, url_for('performance.cycle', cid=a.cycle_id) if current_user.has_permission('performance.manage') else None), (e.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(e, 'avatar-lg') }}<div><h1>{{ e.full_name }}</h1>
+    <p>{{ a.cycle.name }} · {{ a.cycle.period_start.strftime('%d %b %Y') }} – {{ a.cycle.period_end.strftime('%d %b %Y') }} · {{ a.position_title or 'No position' }}{% if a.department_name %} · {{ a.department_name }}{% endif %}</p></div></div>
+  <div class="page-actions">{{ badge(a.stage_label, appraisal_stage_tones[a.stage]) }}
+    {% if a.stage == 'completed' or has('reviewer', 'second', 'hr') %}<a class="btn btn-ghost" href="{{ url_for('performance.print_view', aid=a.id) }}" target="_blank" rel="noopener">{{ icon('printer', 'icon-sm') }}Print</a>{% endif %}</div>
+</div>
+<ol class="run-steps" aria-label="Appraisal progress">
+  {% set keys = stages|map(attribute=0)|list %}{% set cur = keys.index(a.stage) %}
+  {% for k, label in stages %}<li class="{% if loop.index0 < cur or a.stage == 'completed' %}is-done{% endif %}{% if loop.index0 == cur and a.stage != 'completed' %} is-current{% endif %}"><span class="run-step-dot">{% if loop.index0 < cur or a.stage == 'completed' %}{{ icon('check', 'icon-sm') }}{% else %}{{ loop.index }}{% endif %}</span><span>{{ label }}</span></li>{% endfor %}
+</ol>
+{% if not editable %}<div class="alert alert-info">{{ icon('lock') }}<p>This cycle is {{ a.cycle.status_label|lower }}; the appraisal is read-only.</p></div>{% endif %}
+{% if a.return_note and a.stage != 'completed' %}<div class="alert alert-warning">{{ icon('rotate-ccw') }}<p><strong>Returned:</strong> {{ a.return_note }}</p></div>{% endif %}
+{% if a.self_skipped_reason and is_rev %}<div class="alert alert-info">{{ icon('info') }}<p>Self-assessment skipped: {{ a.self_skipped_reason }}</p></div>{% endif %}
+
+<div class="grid grid-main-aside">
+<div>
+  {# ------------------------------------------------ objectives #}
+  <section class="card" id="objectives">
+    <div class="card-header"><h2>{{ icon('target', 'icon-sm') }} Objectives <span class="muted small">({{ t.objectives_weight }}% of the score)</span></h2>
+      {% if a.objectives %}<span class="badge badge-{{ 'success' if a.weight_total == 100 else 'warning' }}">Weights {{ a.weight_total }}%</span>{% endif %}</div>
+    {% if a.objectives %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Objective</th><th>Measure / target</th><th class="num">Weight</th>{% if a.stage != 'objectives' %}<th>Self</th>{% if show_review %}<th>Manager</th>{% endif %}{% endif %}{% if can_obj %}<th class="actions"></th>{% endif %}</tr></thead>
+      <tbody>{% for o in a.objectives %}<tr>
+        <td class="cell-primary"><strong>{{ o.title }}</strong>{% if o.self_comment and a.stage != 'objectives' %}<div class="small muted">Self: {{ o.self_comment }}</div>{% endif %}{% if o.manager_comment and show_review %}<div class="small muted">Manager: {{ o.manager_comment }}</div>{% endif %}</td>
+        <td data-label="Measure / target" class="small">{{ o.measure or '—' }}{% if o.target %}<div class="muted">Target: {{ o.target }}</div>{% endif %}</td>
+        <td data-label="Weight" class="num">{{ o.weight }}%</td>
+        {% if a.stage != 'objectives' %}<td data-label="Self">{{ rating_show(o.self_rating) }}</td>{% if show_review %}<td data-label="Manager">{{ rating_show(o.manager_rating) }}</td>{% endif %}{% endif %}
+        {% if can_obj %}<td class="actions">
+          <details class="inline-form"><summary class="btn btn-ghost btn-sm">Edit</summary>
+            <form method="post" action="{{ url_for('performance.save_objective', aid=a.id, oid=o.id) }}" class="form">{{ obj_form.csrf_token }}
+              <div class="field"><label>Objective</label><input name="obj-title" value="{{ o.title }}" maxlength="200" required></div>
+              <div class="field"><label>Measure / KPI</label><input name="obj-measure" value="{{ o.measure or '' }}" maxlength="300"></div>
+              <div class="field"><label>Target</label><input name="obj-target" value="{{ o.target or '' }}" maxlength="200"></div>
+              <div class="field"><label>Weight (%)</label><input name="obj-weight" value="{{ o.weight }}" inputmode="numeric"></div>
+              <button class="btn btn-secondary btn-sm" type="submit">Save</button></form></details>
+          {{ post_button(url_for('performance.delete_objective', aid=a.id, oid=o.id), 'Remove', 'trash-2', 'btn-ghost btn-sm', aria_label='Remove objective') }}</td>{% endif %}
+      </tr>{% endfor %}</tbody></table></div>
+    {% elif t.objectives_weight > 0 %}<div class="card-body small muted">{% if can_obj %}Add {{ t.min_objectives }}–{{ t.max_objectives }} objectives. Make them specific and measurable; weights must total 100%.{% else %}No objectives yet.{% endif %}</div>{% endif %}
+    {% if can_obj %}
+    <form method="post" action="{{ url_for('performance.save_objective', aid=a.id) }}" class="card-body form card-section" novalidate>
+      {{ obj_form.csrf_token }}
+      <h3>Add an objective</h3>
+      <div class="form-grid">{{ field(obj_form.title, cls="span-2", placeholder="e.g. Reduce month-end close from 10 to 5 working days") }}{{ field(obj_form.measure, placeholder="e.g. Working days to close") }}{{ field(obj_form.target, placeholder="e.g. 5 days by June") }}{{ field(obj_form.weight, inputmode="numeric") }}</div>
+      <div class="flex gap-2" style="flex-wrap:wrap"><button class="btn btn-secondary" type="submit">{{ icon('plus', 'icon-sm') }}Add objective</button>
+      </div>
+    </form>
+    <div class="card-body run-actions card-section">
+      {% if is_emp %}{{ post_button(url_for('performance.send_objectives', aid=a.id), 'Send to my manager', 'send', 'btn-secondary') }}{% endif %}
+      {% if has('reviewer', 'hr') %}{{ post_button(url_for('performance.agree', aid=a.id), 'Agree objectives', 'check', 'btn-primary', confirm='The objectives are locked and the employee moves on to self-assessment.', confirm_title='Agree these objectives?') }}{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {# ------------------------------------------------ assessment #}
+  {% if a.stage != 'objectives' %}
+  <section class="card" id="assessment">
+    <div class="card-header"><h2>{{ icon('star', 'icon-sm') }} {% if self_form %}Your self-assessment{% elif mgr_form %}Manager review{% else %}Assessment{% endif %}</h2>
+      <span class="small muted">1 Unsatisfactory · 3 Meets · 5 Outstanding</span></div>
+    {% if self_form or mgr_form %}
+    {% set p = 'self-' if self_form else 'mgr-' %}
+    <form method="post" action="{{ url_for('performance.save_self' if self_form else 'performance.save_review', aid=a.id) }}" class="card-body form" novalidate>
+      {{ post_form.csrf_token }}
+      {% if a.objectives %}<h3>Objectives</h3>{% endif %}
+      {% for o in a.objectives %}
+      <fieldset class="assess-row"><legend><strong>{{ o.title }}</strong> <span class="muted small">· {{ o.weight }}%{% if o.target %} · target {{ o.target }}{% endif %}</span></legend>
+        {% if mgr_form %}<p class="small muted">Self-rating: {{ rating_show(o.self_rating) }}{% if o.self_comment %} — {{ o.self_comment }}{% endif %}</p>{% endif %}
+        {{ rating_input(p ~ 'obj-' ~ o.id, o.self_rating if self_form else o.manager_rating) }}
+        <input name="{{ p }}obj-{{ o.id }}-comment" value="{{ (o.self_comment if self_form else o.manager_comment) or '' }}" placeholder="{{ 'What did you achieve? Evidence' if self_form else 'Comment / evidence' }}" maxlength="2000" aria-label="Comment on {{ o.title }}">
+      </fieldset>{% endfor %}
+      {% if comps %}<h3>Competencies</h3>{% endif %}
+      {% for c in comps %}{% set i = loop.index0 %}
+      <fieldset class="assess-row"><legend><strong>{{ c.name }}</strong>{% if c.description %} <span class="muted small">· {{ c.description }}</span>{% endif %}</legend>
+        {% if mgr_form %}<p class="small muted">Self-rating: {{ rating_show(a.self_competencies.get(c.name)) }}</p>{% endif %}
+        {{ rating_input(p ~ 'comp-' ~ i, a.self_competencies.get(c.name) if self_form else a.manager_competencies.get(c.name)) }}
+      </fieldset>{% endfor %}
+      {% if self_form %}
+        <div class="field"><label for="self_summary">Overall comments on your year</label><textarea id="self_summary" name="self_summary" rows="4" maxlength="5000">{{ a.self_summary or '' }}</textarea></div>
+      {% else %}
+        {% if a.self_summary %}<div class="response-box"><p class="small muted">Employee's comments</p>{{ a.self_summary|paragraphs }}</div>{% endif %}
+        <div class="form-grid">
+          <div class="field"><label for="strengths">Key strengths</label><textarea id="strengths" name="strengths" rows="3" maxlength="3000">{{ a.strengths or '' }}</textarea></div>
+          <div class="field"><label for="improvements">Areas to improve</label><textarea id="improvements" name="improvements" rows="3" maxlength="3000">{{ a.improvements or '' }}</textarea></div>
+        </div>
+        <div class="field"><label for="manager_summary" class="required">Overall comment</label><textarea id="manager_summary" name="manager_summary" rows="4" maxlength="5000">{{ a.manager_summary or '' }}</textarea></div>
+        <div class="field"><label for="recommendation">Recommendation</label><select id="recommendation" name="recommendation">{% for k, l in recommendations %}<option value="{{ k }}" {% if (a.recommendation or '') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="flex gap-2" style="flex-wrap:wrap"><button class="btn btn-secondary" type="submit" name="submit" value="0">Save draft</button>
+        <button class="btn btn-primary" type="submit" name="submit" value="1">{{ icon('send', 'icon-sm') }}{{ 'Submit to my manager' if self_form else 'Submit review' }}</button></div>
+    </form>
+    {% else %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Competency</th><th>Self</th>{% if show_review %}<th>Manager</th>{% endif %}</tr></thead>
+      <tbody>{% for c in comps %}<tr><td class="cell-primary">{{ c.name }}</td><td data-label="Self">{{ rating_show(a.self_competencies.get(c.name)) }}</td>{% if show_review %}<td data-label="Manager">{{ rating_show(a.manager_competencies.get(c.name)) }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+    <div class="card-body">
+      {% if a.stage == 'self_assessment' and not is_emp %}<p class="muted small">Waiting for {{ e.first_name }}'s self-assessment.</p>{% endif %}
+      {% if a.self_summary %}<div class="response-box"><p class="small muted">{{ e.first_name }}'s comments</p>{{ a.self_summary|paragraphs }}</div>{% endif %}
+      {% if show_review and (a.manager_summary or a.strengths or a.improvements) %}
+        {% if a.strengths %}<p class="small muted">Strengths</p>{{ a.strengths|paragraphs }}{% endif %}
+        {% if a.improvements %}<p class="small muted">Areas to improve</p>{{ a.improvements|paragraphs }}{% endif %}
+        {% if a.manager_summary %}<p class="small muted">Manager's overall comment{% if a.reviewer %} ({{ a.reviewer.full_name }}){% endif %}</p>{{ a.manager_summary|paragraphs }}{% endif %}
+        {% if a.recommendation %}<p class="small"><strong>Recommendation:</strong> {{ appraisal_recommendation_labels[a.recommendation] }}</p>{% endif %}
+      {% elif not show_review and a.stage not in ('self_assessment', 'completed') %}<p class="muted small">Your manager's review will be visible when the appraisal is completed.</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if editable and a.stage == 'self_assessment' and has('reviewer', 'hr') and not is_emp %}
+    <div class="card-body card-section run-actions">
+      <details class="inline-form"><summary class="btn btn-ghost btn-sm">Skip self-assessment</summary>
+        <form method="post" action="{{ url_for('performance.skip_self', aid=a.id) }}" class="form">{{ post_form.csrf_token }}
+          <div class="field"><label for="skip-reason">Reason</label><input id="skip-reason" name="reason" maxlength="300" required placeholder="e.g. On long leave; reviewed in person"></div>
+          <button class="btn btn-secondary btn-sm" type="submit">Skip and review</button></form></details>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# ------------------------------------------------ development #}
+  {% if a.stage not in ('objectives', 'self_assessment') and (show_review or a.development) %}
+  <section class="card" id="development">
+    <div class="card-header"><h2>{{ icon('trending-up', 'icon-sm') }} Development plan</h2></div>
+    {% if a.development %}
+    <ul class="list">{% for d in a.development %}
+      <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><strong>{{ d.need }}</strong><div class="meta">{{ d.type_label }}{% if d.action %} · {{ d.action }}{% endif %}{% if d.due_date %} · by {{ d.due_date.strftime('%d %b %Y') }}{% endif %}</div></div>
+        {% if has('employee', 'reviewer', 'hr') %}
+        <form method="post" action="{{ url_for('performance.development_action', aid=a.id, did=d.id, op='status') }}" class="inline-form">{{ post_form.csrf_token }}
+          <select name="status" class="input-sm" data-autosubmit aria-label="Status of {{ d.need }}">{% for k, l in dev_statuses %}<option value="{{ k }}" {% if d.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+        {% else %}{% for k, l in dev_statuses %}{% if k == d.status %}{{ badge(l, 'neutral', False) }}{% endif %}{% endfor %}{% endif %}
+        {% if d.action_type in ('training', 'certification') and d.status != 'done' and training_enabled() and current_user.has_permission('training.manage') %}<a class="btn btn-secondary btn-sm" href="{{ url_for('training.calendar', development_action_id=d.id) }}">{{ icon('graduation-cap', 'icon-sm') }}Nominate</a>{% endif %}
+        {% if has('reviewer', 'hr') and a.stage != 'completed' %}{{ post_button(url_for('performance.development_action', aid=a.id, did=d.id, op='delete'), 'Remove', 'trash-2', 'btn-ghost btn-sm', aria_label='Remove action') }}{% endif %}</li>
+    {% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No development actions yet.</div>{% endif %}
+    {% if editable and has('reviewer', 'hr') and a.stage != 'completed' %}
+    <form method="post" action="{{ url_for('performance.add_development', aid=a.id) }}" class="card-body form card-section" novalidate>
+      {{ dev_form.csrf_token }}
+      <div class="form-grid">{{ field(dev_form.need, placeholder="e.g. Advanced Excel for reporting") }}{{ field(dev_form.action_type) }}{{ field(dev_form.action, placeholder="e.g. GIMPA short course") }}{{ field(dev_form.due_date) }}</div>
+      <div><button class="btn btn-secondary" type="submit">{{ icon('plus', 'icon-sm') }}Add action</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<aside>
+  {# ------------------------------------------------ decision #}
+  <section class="card" id="decision">
+    <div class="card-header"><h3>{{ 'Result' if a.stage == 'completed' else 'Score' }}</h3></div>
+    <div class="card-body">
+      {% if a.stage == 'completed' %}
+        <p class="ess-big">{{ a.final_rating }} <span class="small muted">/ 5</span></p>
+        <p>{{ badge(a.rating_label, rating_tones[a.final_rating]) }}</p>
+        {% if show_review and a.overall_score %}<p class="small muted">Calculated score {{ a.overall_score }}{% if a.calibration_reason and has('reviewer', 'second', 'hr') %} · calibrated: {{ a.calibration_reason }}{% endif %}</p>{% endif %}
+        {% if a.hr_comment %}<p class="small muted">HR comment</p>{{ a.hr_comment|paragraphs }}{% endif %}
+        {% if a.second_comment %}<p class="small muted">Department head</p>{{ a.second_comment|paragraphs }}{% endif %}
+        {% if is_emp and not a.acknowledged_at %}
+        <form method="post" action="{{ url_for('performance.acknowledge', aid=a.id) }}" class="form card-section" style="padding-top:var(--space-3)">{{ post_form.csrf_token }}
+          <div class="field"><label for="ack-comment">Your comments (optional)</label><textarea id="ack-comment" name="comment" rows="3" maxlength="3000" placeholder="You may record agreement or disagreement."></textarea></div>
+          <button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}I have read my appraisal</button></form>
+        {% elif a.acknowledged_at %}<p class="small">{{ icon('check-check', 'icon-sm') }} Acknowledged {{ a.acknowledged_at|dt }}</p>{% if a.employee_comment %}<div class="response-box">{{ a.employee_comment|paragraphs }}</div>{% endif %}
+        {% else %}<p class="small muted">Not yet acknowledged by {{ e.first_name }}.</p>{% endif %}
+      {% elif show_review %}
+        <dl class="kv" style="grid-template-columns:1fr auto">
+          <dt>Objectives ({{ t.objectives_weight }}%)</dt><dd>{{ a.objective_score or '—' }}</dd>
+          <dt>Competencies ({{ t.competencies_weight }}%)</dt><dd>{{ a.competency_score or '—' }}</dd>
+          <dt><strong>Overall</strong></dt><dd><strong>{{ a.overall_score or '—' }}</strong></dd>
+        </dl>
+        {% if calc_rating %}<p style="margin-top:var(--space-2)">{{ badge(calc_rating ~ ' – ' ~ rating_labels[calc_rating], rating_tones[calc_rating]) }}</p>{% endif %}
+        {% if a.second_comment %}<p class="small muted">Department head{% if a.second_reviewer %} ({{ a.second_reviewer.full_name }}){% endif %}</p>{{ a.second_comment|paragraphs }}{% endif %}
+        {% if editable and a.stage == 'second_review' and has('second', 'hr') %}
+        <form method="post" action="{{ url_for('performance.save_second', aid=a.id) }}" class="form card-section" style="padding-top:var(--space-3)">{{ post_form.csrf_token }}
+          <div class="field"><label for="second_comment">Your comments</label><textarea id="second_comment" name="second_comment" rows="3" maxlength="3000">{{ a.second_comment or '' }}</textarea></div>
+          <div class="flex gap-2" style="flex-wrap:wrap"><button class="btn btn-secondary btn-sm" type="submit" name="submit" value="0">Save</button><button class="btn btn-primary btn-sm" type="submit" name="submit" value="1">Endorse and send to HR</button></div></form>
+        {% endif %}
+        {% if editable and a.stage == 'hr_review' and 'hr' in roles %}
+        <form method="post" action="{{ url_for('performance.complete', aid=a.id) }}" class="form card-section" style="padding-top:var(--space-3)" novalidate>{{ done_form.csrf_token }}
+          {{ field(done_form.final_rating, hint="Calibrate only with a reason — e.g. consistency across departments.") }}
+          {{ field(done_form.reason, rows=2) }}{{ field(done_form.comment, rows=2) }}
+          <button class="btn btn-primary" type="submit" data-confirm="The employee will be notified and can view the result." data-confirm-title="Complete this appraisal?">{{ icon('check', 'icon-sm') }}Complete appraisal</button></form>
+        {% endif %}
+      {% else %}
+        <p class="small muted">{% if a.stage in ('objectives', 'self_assessment') %}Scores are calculated during the manager review.{% else %}Your result will be shown here when the appraisal is completed.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if editable and a.stage in ('self_assessment', 'manager_review', 'second_review', 'hr_review') and has('reviewer', 'second', 'hr') %}
+    <div class="card-body card-section">
+      <details class="inline-form"><summary class="btn btn-ghost btn-sm">{{ icon('rotate-ccw', 'icon-sm') }}Return to previous step</summary>
+        <form method="post" action="{{ url_for('performance.return_stage', aid=a.id) }}" class="form" style="margin-top:var(--space-2)">{{ post_form.csrf_token }}
+          <div class="field"><label for="ret-note">What needs to change?</label><textarea id="ret-note" name="note" rows="2" maxlength="500" required></textarea></div>
+          <button class="btn btn-secondary btn-sm" type="submit">Return</button></form></details>
+    </div>
+    {% endif %}
+  </section>
+  <section class="card">
+    <div class="card-header"><h3>People and dates</h3></div>
+    <div class="card-body"><dl class="kv" style="grid-template-columns:auto 1fr">
+      <dt>Employee</dt><dd>{{ e.full_name }}</dd>
+      <dt>Reviewer</dt><dd>{{ a.reviewer.full_name if a.reviewer else 'HR' }}</dd>
+      {% if a.second_reviewer and t.second_review %}<dt>Second review</dt><dd>{{ a.second_reviewer.full_name }}</dd>{% endif %}
+      {% if a.cycle.objectives_due %}<dt>Objectives by</dt><dd>{{ a.cycle.objectives_due.strftime('%d %b %Y') }}</dd>{% endif %}
+      {% if a.cycle.self_due %}<dt>Self-assessment by</dt><dd>{{ a.cycle.self_due.strftime('%d %b %Y') }}</dd>{% endif %}
+      {% if a.cycle.review_due %}<dt>Review by</dt><dd>{{ a.cycle.review_due.strftime('%d %b %Y') }}</dd>{% endif %}
+      {% if a.completed_at %}<dt>Completed</dt><dd>{{ a.completed_at|dt }}</dd>{% endif %}
+    </dl></div>
+  </section>
+</aside>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block body %}
+<div class="auth">
+  <aside class="auth-aside">
+    <a class="brand-row" href="{{ url_for('public.index') }}" style="color:#fff"><span class="brand-mark">H+</span>HRMaster+</a>
+    <div>
+      <h2>{% block aside_title %}Human Resource Management. Simplified.{% endblock %}</h2>
+      <p>{% block aside_text %}One secure workspace for your people, payroll and HR operations — built for Ghana, ready for the world.{% endblock %}</p>
+      <ul class="auth-points">
+        <li>{{ icon('shield-check') }} Isolated, encrypted workspace for every organization</li>
+        <li>{{ icon('wallet') }} Ghana payroll with PAYE and SSNIT, plus self-service for every employee</li>
+        <li>{{ icon('smartphone') }} Works on desktop, tablet and mobile</li>
+      </ul>
+    </div>
+    <p class="small" style="margin:0">© HRMaster+ · Accra, Ghana</p>
+  </aside>
+  <main class="auth-main" id="main">
+    <div class="auth-card">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

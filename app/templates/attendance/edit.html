@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs with context %}
+{% block title %}Attendance · {{ employee.full_name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register', date=d.isoformat())), (employee.full_name, None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit' if record else 'Record' }} attendance</h1><p>{{ employee.full_name }} · {{ d.strftime('%A, %d %B %Y') }}. Manual changes are marked and audited.</p></div></div>
+<form method="post" class="card" style="max-width:640px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.work_date) }}
+    <div class="form-grid">{{ field(form.clock_in) }}{{ field(form.clock_out, hint="Times earlier than clock-in count as the next day (night shifts).") }}</div>
+    {{ field(form.notes, placeholder="Reason for the change") }}
+    {% if record and record.source in ('device', 'import', 'api') %}<p class="small muted mb-0">{{ icon('fingerprint', 'icon-sm') }} These times came from a time clock. Saving marks them as manually verified; later device punches will not overwrite them.</p>{% endif %}
+  </div>
+  <div class="card-footer">
+    <a class="btn btn-ghost" href="{{ url_for('attendance.register', date=d.isoformat()) }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </div>
+</form>
+{% if record %}
+<form method="post" action="{{ url_for('attendance.delete_record', employee_id=employee.id) }}" class="mt-4"
+      data-confirm="The attendance record for {{ d.strftime('%d %b %Y') }} will be deleted. This is audited." data-confirm-title="Delete attendance record?" data-confirm-ok="Delete">
+  {{ post_form.csrf_token }}<input type="hidden" name="date" value="{{ d.isoformat() }}">
+  <button class="btn btn-danger-soft btn-sm" type="submit">{{ icon('trash-2', 'icon-sm') }}Delete this record</button>
+</form>
+{% endif %}
+{% endblock %}

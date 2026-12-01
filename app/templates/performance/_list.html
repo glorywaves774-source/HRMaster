@@ -1,0 +1,12 @@
+{% from "components/macros.html" import badge with context %}
+{% macro appraisal_rows(items, waiting, show_employee=True) -%}
+<div class="table-wrap"><table class="table table-stack">
+  <thead><tr>{% if show_employee %}<th>Employee</th>{% endif %}<th>Cycle</th><th>Stage</th><th>Rating</th><th class="actions"></th></tr></thead>
+  <tbody>{% for a in items %}<tr>
+    {% if show_employee %}<td class="cell-primary"><a href="{{ url_for('performance.appraisal', aid=a.id) }}"><strong>{{ a.employee.full_name }}</strong></a><div class="small muted">{{ a.position_title or '' }}{% if a.department_name %} · {{ a.department_name }}{% endif %}</div></td>{% endif %}
+    <td data-label="Cycle" {% if not show_employee %}class="cell-primary"{% endif %}>{% if not show_employee %}<a href="{{ url_for('performance.appraisal', aid=a.id) }}"><strong>{{ a.cycle.name }}</strong></a>{% else %}{{ a.cycle.name }}{% endif %}<div class="small muted">{{ a.cycle.period_start.strftime('%b %Y') }} – {{ a.cycle.period_end.strftime('%b %Y') }}</div></td>
+    <td data-label="Stage">{{ badge(a.stage_label, appraisal_stage_tones[a.stage]) }}</td>
+    <td data-label="Rating">{% if a.final_rating %}{{ badge(a.final_rating ~ ' · ' ~ a.rating_label, rating_tones[a.final_rating], False) }}{% else %}—{% endif %}</td>
+    <td class="actions">{% if waiting(a) %}<a class="btn btn-primary btn-sm" href="{{ url_for('performance.appraisal', aid=a.id) }}">Your turn</a>{% else %}<a class="btn btn-ghost btn-sm" href="{{ url_for('performance.appraisal', aid=a.id) }}">Open</a>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+{%- endmacro %}

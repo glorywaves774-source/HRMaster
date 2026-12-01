@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import pagination, empty_state with context %}
+{% block title %}Platform audit log{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Platform audit log</h1><p>Platform-level events: tenant suspensions, platform sign-ins and administrator changes.</p></div></div>
+<section class="card">
+  {% if page.items %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>When</th><th>User</th><th>Action</th><th>Target</th><th>IP address</th></tr></thead>
+    <tbody>{% for a in page.items %}
+      <tr><td data-label="When" class="mono small">{{ a.created_at|dt }}</td><td data-label="User">{{ a.actor_email or 'System' }}</td><td data-label="Action">{{ audit_label(a.action) }}</td><td data-label="Target">{{ a.target_label or '—' }}</td><td data-label="IP address" class="mono small">{{ a.ip_address or '—' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {{ pagination(page, 'platform.audit_log') }}
+  {% else %}{{ empty_state('history', 'No platform events yet', 'Platform administrator actions will be recorded here.') }}{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs with context %}
+{% block title %}{{ 'Edit ' ~ employee.full_name if employee else 'Add employee' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Employees', url_for('employees.index'))] + ([(employee.full_name, url_for('employees.show', employee_id=employee.id)), ('Edit', None)] if employee else [('Add employee', None)])) }}
+<div class="page-header"><div><h1>{{ 'Edit employee' if employee else 'Add employee' }}</h1>
+  <p>{% if employee %}{{ employee.full_name }} · <span class="mono">{{ employee.employee_number }}</span>{% else %}Fields marked * are required. You can add documents and a photo after saving.{% endif %}</p></div></div>
+<form method="post" novalidate>
+  {{ form.csrf_token }}
+  <section class="card">
+    <div class="card-header"><div><h2>Personal information</h2></div></div>
+    <div class="card-body form-grid">
+      {% if not employee %}{{ field(form.employee_number, hint="Leave blank to use the next number (" ~ next_number ~ "). Enter an existing number when migrating old records.", placeholder=next_number) }}{% else %}<div></div>{% endif %}
+      {{ field(form.title) }}
+      {{ field(form.first_name, autocomplete="off", required=True) }}
+      {{ field(form.middle_name, autocomplete="off") }}
+      {{ field(form.last_name, autocomplete="off", required=True) }}
+      {{ field(form.gender) }}
+      {{ field(form.date_of_birth) }}
+      {{ field(form.marital_status) }}
+      {{ field(form.nationality) }}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-header"><div><h2>Contact & emergency</h2></div></div>
+    <div class="card-body form-grid">
+      {{ field(form.email, placeholder="name@example.com") }}
+      {{ field(form.phone, placeholder="+233 24 000 0000") }}
+      {{ field(form.alt_phone) }}
+      {{ field(form.digital_address, placeholder="AK-039-5028", hint="GhanaPost GPS address") }}
+      {{ field(form.residential_address, cls="span-2", rows=2) }}
+      {{ field(form.emergency_contact_name) }}
+      {{ field(form.emergency_contact_relationship, placeholder="e.g. Spouse, Parent") }}
+      {{ field(form.emergency_contact_phone) }}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-header"><div><h2>Employment</h2>{% if employee %}<p>Changing department, position or supervisor here is recorded as a transfer in the employment history. Use the Employment tab for promotions and exits.</p>{% endif %}</div></div>
+    <div class="card-body form-grid">
+      {{ field(form.department_id) }}
+      {{ field(form.position_id) }}
+      {{ field(form.supervisor_id) }}
+      {{ field(form.employment_type) }}
+      {{ field(form.hire_date, required=True) }}
+      {{ field(form.probation_end_date, hint="Leave blank if not on probation") }}
+      {{ field(form.biometric_id, hint="Enrolment number on fingerprint / face terminals. Used to match device punches.") }}
+    </div>
+  </section>
+  {% if 'ghana_card_number' in form %}
+  <section class="card">
+    <div class="card-header"><div><h2>{{ icon('lock', 'icon-sm') }} Restricted information</h2><p>Encrypted at rest and visible only to roles with restricted-data access. Changes are logged by field name only.</p></div></div>
+    <div class="card-body form-grid">
+      {{ field(form.ghana_card_number, placeholder="GHA-123456789-0", autocomplete="off") }}
+      {{ field(form.ssnit_number, autocomplete="off") }}
+      {{ field(form.tin, autocomplete="off", hint="Ghana Revenue Authority TIN") }}
+      <div></div>
+      {{ field(form.bank_name) }}
+      {{ field(form.bank_branch) }}
+      {{ field(form.bank_account_number, autocomplete="off") }}
+      <div class="form-grid" style="gap:var(--space-3)">{{ field(form.basic_salary, inputmode="decimal") }}{{ field(form.salary_currency) }}</div>
+    </div>
+  </section>
+  {% endif %}
+  <div class="form-actions mt-4">
+    <a class="btn btn-ghost" href="{{ url_for('employees.show', employee_id=employee.id) if employee else url_for('employees.index') }}">Cancel</a>
+    <button type="submit" class="btn btn-primary btn-lg">{{ 'Save changes' if employee else 'Register employee' }}</button>
+  </div>
+</form>
+{% endblock %}

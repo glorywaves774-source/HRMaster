@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}{{ 'Edit schedule' if schedule else 'New schedule' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Shifts & schedules', url_for('attendance.schedules')), (schedule.name if schedule else 'New schedule', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit ' ~ schedule.name if schedule else 'New schedule' }}</h1><p>For a night shift, set an end time earlier than the start time (e.g. 22:00–06:00).</p></div></div>
+<form method="post" class="card" style="max-width:760px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.name, placeholder="e.g. Standard day, Night shift, Teaching staff") }}
+    <div class="form-grid">{{ field(form.start_time) }}{{ field(form.end_time) }}</div>
+    <div class="field {% if form.working_days.errors %}has-error{% endif %}"><span class="label">Working days</span>
+      <div class="weekday-picker">{% for sub in form.working_days %}<label class="choice-chip">{{ sub() }}<span>{{ sub.label.text }}</span></label>{% endfor %}</div>
+      {% for e in form.working_days.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+    <div class="form-grid">{{ field(form.break_minutes, inputmode="numeric") }}{{ field(form.late_grace_minutes, inputmode="numeric", hint="Arrivals within this many minutes of the start are not late.") }}{{ field(form.early_grace_minutes, inputmode="numeric") }}{{ field(form.overtime_threshold_minutes, inputmode="numeric", hint="Extra time below this is not counted as overtime.") }}</div>
+    <label class="checkbox">{{ form.is_default() }} {{ form.is_default.label.text }}</label>
+    {% if schedule %}<p class="small muted mb-0">Saving recalculates the last 62 days of attendance with the new rules.</p>{% endif %}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('attendance.schedules') }}">Cancel</a><button class="btn btn-primary" type="submit">Save schedule</button></div>
+</form>
+{% endblock %}

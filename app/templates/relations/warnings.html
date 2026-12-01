@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% block title %}Warnings register{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Employee relations', url_for('relations.index')), ('Warnings register', None)]) }}
+<div class="page-header"><div><h1>Warnings register</h1><p>Warnings still live on employees' records. A warning drops off automatically on its expiry date. Cases you can't access aren't listed.</p></div></div>
+<section class="card">
+  {% if items %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Employee</th><th>Warning</th><th>Case</th><th>Effective</th><th>Expires</th></tr></thead><tbody>
+  {% for c in items %}{% set days = (c.warning_expires_on - today).days if c.warning_expires_on else None %}<tr>
+    <td data-label="Employee"><strong>{{ c.employee.full_name }}</strong><div class="meta">{{ c.employee.department.name if c.employee.department else '' }}</div></td>
+    <td data-label="Warning">{{ badge(c.outcome_label, er_outcome_tones[c.final_outcome], False) }}<div class="meta">{{ c.category_label }}</div></td>
+    <td data-label="Case"><a class="mono" href="{{ url_for('relations.case', cid=c.id) }}">{{ c.reference }}</a></td>
+    <td data-label="Effective">{{ c.sanction_effective.strftime('%d %b %Y') if c.sanction_effective else '—' }}</td>
+    <td data-label="Expires">{{ c.warning_expires_on.strftime('%d %b %Y') if c.warning_expires_on else 'No expiry' }}{% if days is not none %}<div class="meta">in {{ days }} day{{ 's' if days != 1 }}</div>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('shield-check', 'No live warnings', 'Warnings issued through disciplinary decisions appear here until they expire.') }}{% endif %}
+</section>
+{% endblock %}

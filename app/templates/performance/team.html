@@ -1,0 +1,8 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import empty_state with context %}
+{% from "performance/_list.html" import appraisal_rows with context %}
+{% block title %}Team appraisals{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Team appraisals</h1><p>Appraisals where you are the line manager or second reviewer.</p></div></div>
+<section class="card">{% if items %}{{ appraisal_rows(items, waiting) }}{% else %}{{ empty_state('users', 'No team appraisals', 'Appraisals for people who report to you will appear here when a cycle starts.') }}{% endif %}</section>
+{% endblock %}

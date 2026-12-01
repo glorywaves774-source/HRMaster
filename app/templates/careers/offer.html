@@ -1,0 +1,28 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon, badge, brand_mark, field with context %}
+{% block page_title %}Your offer{% endblock %}
+{% block content %}
+{% if offer.status == 'issued' %}
+<div class="alert alert-info no-print">{{ icon('info') }}<p>Please read your offer below and respond by <strong>{{ offer.expires_on.strftime('%d %B %Y') }}</strong>.</p></div>
+{% elif offer.status == 'expired' %}
+<div class="alert alert-warning">{{ icon('clock') }}<p>This offer expired on {{ offer.expires_on.strftime('%d %B %Y') }}. Please contact {{ org.name }} if you are still interested.</p></div>
+{% else %}
+<div class="alert alert-info">{{ icon('info') }}<p>This offer is no longer open for a response ({{ offer.status }}).</p></div>
+{% endif %}
+{% if data %}{% set draft = False %}{% include "recruitment/_offer_letter_body.html" %}{% endif %}
+{% if offer.status == 'issued' %}
+<form method="post" class="card offer-response no-print" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <h2>Your response</h2>
+    {{ field(form.note, rows=2, placeholder="Anything you'd like to tell us") }}
+    <div class="flex gap-2" style="flex-wrap:wrap">
+      <button class="btn btn-primary btn-lg" type="submit" name="decision" value="accept">{{ icon('check', 'icon-sm') }}Accept the offer</button>
+      <button class="btn btn-secondary btn-lg" type="submit" name="decision" value="decline">Decline</button>
+      <button class="btn btn-ghost" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print</button>
+    </div>
+    <p class="small muted">Your response is final and is recorded with the date and time.</p>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

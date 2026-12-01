@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field, post_button, breadcrumbs with context %}
+{% block title %}Inputs · {{ run.label }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), (run.label, url_for('payroll.run', run_id=run.id)), ('One-off inputs', None)]) }}
+<div class="page-header">
+  <div><h1>One-off inputs · {{ run.label }}</h1><p>Amounts for this month only: overtime, bonuses, arrears, loan repayments and other deductions. Recurring allowances belong in each employee's pay setup.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('payroll.run', run_id=run.id) }}">{{ icon('arrow-left', 'icon-sm') }}Back to run</a></div>
+</div>
+{% if run.status != 'draft' %}<div class="alert alert-info">{{ icon('lock') }}<p>This run is locked; inputs can't be changed.</p></div>{% endif %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>Inputs ({{ run.inputs|length }})</h2></div>
+    {% if run.inputs %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Employee</th><th>Component</th><th class="num">Amount</th><th>Source</th><th class="actions"></th></tr></thead>
+      <tbody>{% for i in run.inputs %}<tr>
+        <td class="cell-primary"><strong>{{ i.employee.full_name }}</strong><div class="small muted">{{ i.employee.employee_number }}</div></td>
+        <td data-label="Component">{{ i.component.name }}{% if i.note %}<div class="small muted">{{ i.note }}</div>{% endif %}</td>
+        <td data-label="Amount" class="num">{% if i.component.kind == 'deduction' %}−{% endif %}{{ money(i.amount_d) }}</td>
+        <td data-label="Source">{{ badge({'manual': 'Manual', 'attendance': 'Attendance', 'import': 'CSV import'}[i.source], 'info' if i.source == 'attendance' else 'neutral', False) }}</td>
+        <td class="actions">{% if run.status == 'draft' %}{{ post_button(url_for('payroll.delete_input', run_id=run.id, input_id=i.id), 'Remove', 'trash-2', 'btn-ghost btn-sm', aria_label='Remove input') }}{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty_state('inbox', 'No one-off inputs', 'Add amounts here, import them from a spreadsheet, or import overtime from attendance on the run page.') }}{% endif %}
+  </section>
+  {% if run.status == 'draft' %}
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Add an input</h3></div>
+      {% if has_components %}
+      <form method="post" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        {{ field(form.employee_id) }}{{ field(form.component_id) }}
+        {{ field(form.amount, inputmode="decimal", hint="Always positive; deductions are subtracted.") }}
+        {{ field(form.note) }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('plus', 'icon-sm') }}Add</button></div>
+      </form>
+      {% else %}<div class="card-body"><p class="muted">Set up <a href="{{ url_for('payroll.components') }}">pay components</a> first.</p></div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('upload', 'icon-sm') }} Import from CSV</h3></div>
+      <form method="post" action="{{ url_for('payroll.import_inputs', run_id=run.id) }}" enctype="multipart/form-data" class="card-body form">
+        {{ import_form.csrf_token }}
+        <div class="field"><label for="file">CSV file</label><input id="file" name="file" type="file" accept=".csv,text/csv" required>
+          <span class="hint">Columns: employee_number, component_code, amount, note. The whole file is rejected if any row is invalid. <a href="{{ url_for('payroll.inputs_template') }}">Download template</a></span></div>
+        <div><button class="btn btn-secondary" type="submit">Import</button></div>
+      </form>
+    </section>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

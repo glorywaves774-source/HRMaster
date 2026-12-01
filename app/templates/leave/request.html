@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, breadcrumbs with context %}
+{% from "leave/_macros.html" import leave_status, type_dot, period with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Leave request{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave', url_for('leave.approvals') if current_user.has_any_permission('leave.approve', 'leave.manage') else url_for('leave.me')), ('Request #' ~ req.id, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(req.employee, 'avatar-lg') }}<div><h1>{{ req.employee.full_name }}</h1><p>{{ type_dot(req.leave_type) }} {{ req.leave_type.name }} · {{ period(req) }} · {{ d1(req.days) }} {{ req.leave_type.unit_label }}</p></div></div>
+  <div>{{ leave_status(req) }}</div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card">
+      <div class="card-header"><h2>Details</h2></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Leave type</dt><dd>{{ req.leave_type.name }}{% if not req.leave_type.paid %} {{ badge('Unpaid', 'neutral') }}{% endif %}</dd>
+        <dt>Dates</dt><dd>{{ period(req) }}</dd>
+        <dt>Days charged</dt><dd>{{ d1(req.days) }} {{ req.leave_type.unit_label }}</dd>
+        <dt>Reason</dt><dd>{{ req.reason or '—' }}</dd>
+        <dt>Covering</dt><dd>{{ req.relief_employee.full_name if req.relief_employee else '—' }}</dd>
+        <dt>Contact while away</dt><dd>{{ req.contact_during_leave or '—' }}</dd>
+        <dt>Document</dt><dd>{% if req.attachment %}<a href="{{ url_for('leave.attachment', rid=req.id) }}">{{ icon('file-text', 'icon-sm') }} {{ req.attachment.filename }}</a>{% else %}—{% endif %}</dd>
+        <dt>Submitted</dt><dd>{{ req.created_at|dt }}{% if req.submitted_by and req.submitted_by.id != req.employee.user_id %} by {{ req.submitted_by.full_name }}{% endif %}</dd>
+        {% if req.status == 'cancelled' %}<dt>Cancelled</dt><dd>{{ req.cancel_reason or 'No reason given' }}</dd>{% endif %}
+      </dl></div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Approval trail</h2></div>
+      <ul class="list">{% for a in req.approvals %}
+        <li class="list-item">
+          <span class="list-icon">{{ icon('check-circle-2' if a.decision == 'approved' else ('x' if a.decision == 'rejected' else 'clock'), 'icon-sm') }}</span>
+          <div style="flex:1"><strong>Step {{ a.step }}: {{ 'Line manager' if a.role == 'manager' else 'HR' }}</strong>{% if a.approver_employee %} · {{ a.approver_employee.full_name }}{% endif %}
+            <div class="meta">{% if a.decision %}{{ a.decision|capitalize }} by {{ a.decided_by.full_name if a.decided_by else '—' }} · {{ a.decided_at|dt }}{% if a.note %} · “{{ a.note }}”{% endif %}{% elif req.status == 'pending' and a.step == req.current_step %}Waiting for decision{% else %}—{% endif %}</div></div>
+        </li>{% endfor %}</ul>
+    </section>
+  </div>
+  <aside>
+    {% if can_decide %}
+    <section class="card">
+      <div class="card-header"><h3>Your decision</h3></div>
+      <form method="post" action="{{ url_for('leave.decide', rid=req.id, decision='approve') }}" class="card-body form">
+        {{ decision_form.csrf_token }}
+        <div class="field"><label for="note">Note (required to decline)</label><input id="note" name="note" type="text" maxlength="500"></div>
+        <div class="flex gap-2"><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}Approve</button>
+          <button class="btn btn-danger-soft" type="submit" formaction="{{ url_for('leave.decide', rid=req.id, decision='reject') }}">Decline</button></div>
+      </form>
+    </section>
+    {% endif %}
+    {% if year_bal %}
+    <section class="card">
+      <div class="card-header"><h3>{{ req.leave_type.name }} balance {{ year_bal.year }}</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>Entitlement</dt><dd>{{ d1(year_bal.entitled) }}</dd>
+        <dt>Adjustments / carry-over</dt><dd>{{ d1(year_bal.adjustments) }}</dd>
+        <dt>Taken (approved)</dt><dd>{{ d1(year_bal.taken) }}</dd>
+        <dt>Pending</dt><dd>{{ d1(year_bal.pending) }}</dd>
+        <dt><strong>Available</strong></dt><dd><strong>{{ d1(year_bal.available) }}</strong></dd>
+      </dl></div>
+    </section>
+    {% endif %}
+    {% if team_overlap %}
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('users', 'icon-sm') }} Also away in {{ req.employee.department.name }}</h3></div>
+      <ul class="list">{% for o in team_overlap %}<li class="list-item"><div><strong>{{ o.employee.full_name }}</strong><div class="meta">{{ o.leave_type.name }} · {{ period(o) }} · {{ o.status }}</div></div></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% if can_cancel %}
+    <section class="card">
+      <div class="card-body">
+        <form method="post" action="{{ url_for('leave.cancel', rid=req.id) }}" class="form" data-confirm="This leave will be cancelled and the days returned to the balance." data-confirm-title="Cancel leave?" data-confirm-ok="Cancel leave">
+          {{ cancel_form.csrf_token }}
+          <div class="field"><label for="reason">Reason (optional)</label><input id="reason" name="reason" type="text" maxlength="255"></div>
+          <div><button class="btn btn-danger-soft btn-sm" type="submit">{{ icon('ban', 'icon-sm') }}Cancel this leave</button></div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

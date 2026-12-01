@@ -1,0 +1,22 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% block title %}Letters{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Letters', None)]) }}
+<div class="page-header"><div><h1>Letters</h1><p>Every letter issued from a template, with its reference and fingerprint.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('documents.new_letter') }}">{{ icon('file-plus', 'icon-sm') }}Generate a letter</a></div></div>
+<section class="card"><form method="get" class="card-body skill-search" role="search" style="grid-template-columns:minmax(0,1fr) auto">
+  <input type="search" name="q" value="{{ q }}" placeholder="Reference, employee or subject" aria-label="Search letters">
+  <button class="btn btn-secondary" type="submit">{{ icon('search', 'icon-sm') }}Search</button></form></section>
+<section class="card">
+  {% if rows %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Reference</th><th>Letter</th><th>Employee</th><th>Issued</th><th>Status</th></tr></thead><tbody>
+  {% for l in rows %}{% set sig = l.signature_requests.order_by(None).all() %}<tr>
+    <td data-label="Reference"><a class="mono" href="{{ url_for('documents.letter', lid=l.id) }}">{{ l.reference }}</a></td>
+    <td data-label="Letter">{{ l.subject }}<div class="meta">{{ l.kind_label }}</div></td>
+    <td data-label="Employee">{{ l.employee.full_name }}</td>
+    <td data-label="Issued">{{ l.issued_at|localtime('%d %b %Y') }}<div class="meta">{{ l.issued_by.full_name if l.issued_by else '' }}</div></td>
+    <td data-label="Status">{% if l.voided_at %}{{ badge('Void', 'danger') }}{% elif sig|selectattr('status', 'equalto', 'signed')|list %}{{ badge('Signed', 'success') }}{% elif sig|selectattr('effective_status', 'equalto', 'pending')|list %}{{ badge('Awaiting signature', 'warning') }}{% else %}{{ badge('Issued', 'neutral', False) }}{% endif %}{% if not l.shared_with_employee %} <span class="meta">not shared</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('file-text', 'No letters match' if q else 'No letters yet', 'Try another search.' if q else 'Generate your first letter from a template.') }}{% endif %}
+</section>
+{% endblock %}

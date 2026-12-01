@@ -1,0 +1,15 @@
+{% from "components/macros.html" import icon, badge with context %}
+{% macro session_when(s) -%}
+{{ s.start_date.strftime('%d %b %Y') }}{% if s.end_date != s.start_date %} – {{ s.end_date.strftime('%d %b %Y') }}{% endif %}
+{%- endmacro %}
+{% macro seats_badge(s, left) -%}
+{% if s.status == 'cancelled' %}{{ badge('Cancelled', 'danger') }}{% elif s.status == 'completed' %}{{ badge('Completed', 'success') }}
+{% elif left is none %}{{ badge('Open', 'info') }}{% elif left <= 0 %}{{ badge('Full — waiting list', 'warning') }}{% else %}{{ badge(left ~ ' place' ~ ('s' if left != 1 else '') ~ ' left', 'success') }}{% endif %}
+{%- endmacro %}
+{% macro cert_badge(c) -%}
+{% set st = cert_state(c) %}
+{% if st == 'expired' %}{{ badge('Expired ' ~ c.expires_on.strftime('%d %b %Y'), 'danger') }}
+{% elif st == 'expiring' %}{{ badge('Expires ' ~ c.expires_on.strftime('%d %b %Y'), 'warning') }}
+{% elif c.expires_on %}{{ badge('Valid to ' ~ c.expires_on.strftime('%d %b %Y'), 'success') }}{% else %}{{ badge('No expiry', 'neutral') }}{% endif %}
+{% if not c.verified %}{{ badge('Unverified', 'warning', False) }}{% endif %}
+{%- endmacro %}

@@ -1,0 +1,64 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, status_badge, breadcrumbs, post_button, field with context %}
+{% block title %}{{ org.name }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Organizations', url_for('platform.organizations')), (org.name, None)]) }}
+<div class="page-header"><div><h1>{{ org.name }}</h1><p>{{ org.type_label }} · {{ org.country_code }} · Workspace <span class="mono">{{ org.slug }}</span></p></div><div>{{ status_badge(org.status) }}</div></div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>Workspace details</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Plan</dt><dd>{{ org.plan_info.name }}</dd>
+        <dt>Trial ends</dt><dd>{{ org.trial_ends_at|date if org.trial_ends_at else '—' }}</dd>
+        <dt>User accounts</dt><dd>{{ user_count }}</dd>
+        <dt>Size band</dt><dd>{{ org.size_band or '—' }}</dd>
+        <dt>Currency / time zone</dt><dd>{{ org.currency }} · {{ org.timezone }}</dd>
+        <dt>Contact email</dt><dd>{{ org.email or '—' }}</dd>
+        <dt>Phone</dt><dd>{{ org.phone or '—' }}</dd>
+        <dt>Created</dt><dd>{{ org.created_at|dt }}</dd>
+        {% if org.suspended_at %}<dt>Suspended</dt><dd>{{ org.suspended_at|dt }} — {{ org.suspended_reason }}</dd>{% endif %}
+      </dl>
+      <div class="alert alert-info mt-6 mb-0">{{ icon('lock') }}<p>Employee records, payroll and documents for this organization are not accessible from the platform console. Consent-based, audited support access arrives in Stage 21.</p></div>
+    </div>
+  </section>
+  <aside>
+    {% if current_user.has_permission('platform.orgs.manage') %}
+    <section class="card">
+      <div class="card-header"><h3>Access</h3></div>
+      <div class="card-body">
+        {% if org.is_suspended %}
+          <p class="small muted">Users of this organization currently cannot use their workspace.</p>
+          {{ post_button(url_for('platform.reactivate', org_id=org.id), 'Reactivate organization', 'rotate-ccw', 'btn-primary', confirm='Users of ' ~ org.name ~ ' will regain access immediately.', confirm_title='Reactivate organization?') }}
+        {% else %}
+          <form method="post" action="{{ url_for('platform.suspend', org_id=org.id) }}" class="form" data-confirm="All users of {{ org.name }} will immediately lose access. Data is kept." data-confirm-title="Suspend organization?" data-confirm-ok="Suspend">
+            {{ form.csrf_token }}
+            {{ field(form.reason, rows=3, placeholder="e.g. Subscription unpaid after grace period") }}
+            <button class="btn btn-danger" type="submit">{{ icon('ban', 'icon-sm') }}Suspend organization</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% if current_user.has_permission('platform.billing') %}
+    <section class="card">
+      <div class="card-header"><h3>Billing</h3></div>
+      <div class="card-body stack-sm small">
+        <p>Plan <strong>{{ org.plan_info.name }}</strong> · status <strong>{{ org.status }}</strong>{% if org.trial_ends_at %} · trial until {{ org._trial_end().strftime('%d %b %Y') }}{% endif %}</p>
+        <form method="post" action="{{ url_for('billing.platform_org_billing', org_id=org.id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="extend_trial">
+          <label class="sr-only" for="trial-days">Days</label><input id="trial-days" type="number" name="days" min="1" max="90" value="14" class="input-sm">
+          <button class="btn btn-secondary btn-sm" type="submit">Extend trial</button>
+        </form>
+        <form method="post" action="{{ url_for('billing.platform_org_billing', org_id=org.id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="enterprise">
+          <label class="sr-only" for="ent-price">Monthly price (GH₵)</label><input id="ent-price" type="number" step="0.01" min="1" name="price" placeholder="GH₵ / month" class="input-sm">
+          <button class="btn btn-secondary btn-sm" type="submit">Set Enterprise price</button>
+        </form>
+        <a href="{{ url_for('billing.platform_index') }}">All invoices</a>
+      </div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

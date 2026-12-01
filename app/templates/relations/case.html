@@ -1,0 +1,194 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button, breadcrumbs with context %}
+{% from "relations/_macros.html" import status_badge, case_badges, outcome_badge, stepper, timeline with context %}
+{% block title %}{{ c.reference }}{% endblock %}
+{% macro signatory(f) -%}<div class="form-grid">{{ field(f.signatory_name) }}{{ field(f.signatory_title) }}</div>{%- endmacro %}
+{% macro action(id, title, ico, open=False) -%}
+<details class="case-action" id="act-{{ id }}" {% if open %}open{% endif %}><summary>{{ icon(ico, 'icon-sm') }}<span>{{ title }}</span>{{ icon('chevron-down', 'icon-sm chev') }}</summary><div class="case-action-body">{{ caller() }}</div></details>
+{%- endmacro %}
+{% block content %}
+{{ breadcrumbs([('Employee relations', url_for('relations.index')), ('Cases', url_for('relations.cases')), (c.reference, None)]) }}
+<div class="page-header">
+  <div><h1><span class="mono">{{ c.reference }}</span> · {{ c.employee.full_name }}</h1>
+    <p>{{ c.title }}</p>
+    <div class="flex gap-1" style="flex-wrap:wrap;margin-top:var(--space-2)">{{ status_badge(c) }}{{ case_badges(c) }}{{ outcome_badge(c) }}</div></div>
+</div>
+{{ stepper(c) }}
+
+{% if c.is_suspended %}<div class="alert alert-warning">{{ icon('pause') }}<div><strong>Suspended {{ 'on full pay' if c.suspension_paid else 'without pay' }}</strong> since {{ c.suspended_from.strftime('%d %b %Y') }}{% if c.suspended_until %} until {{ c.suspended_until.strftime('%d %b %Y') }}{% endif %}.
+  {% if manage %}{{ post_button(url_for('relations.lift_suspension', cid=c.id), 'Lift suspension', 'play', 'btn-secondary btn-sm', confirm='The employee will be told the suspension has ended today.', confirm_title='Lift the suspension?') }}{% endif %}</div></div>{% endif %}
+{% if c.status == 'query' %}<div class="alert {{ 'alert-success' if c.query_responded_at else ('alert-danger' if c.query_due < today else 'alert-info') }}">{{ icon('mail') }}<div>
+  {% if c.query_responded_at %}The employee responded on {{ c.query_responded_at|localtime('%d %b %Y') }}. Read it in the timeline, then hold a hearing or decide.
+  {% elif c.query_due < today %}No response was received by {{ c.query_due.strftime('%d %b %Y') }}. You can now schedule a hearing or decide.
+  {% else %}Waiting for the employee's response — due {{ c.query_due.strftime('%d %b %Y') }}.{% endif %}</div></div>{% endif %}
+{% if c.status == 'hearing' and c.hearing_at %}<div class="alert alert-info">{{ icon('calendar-days') }}<div>Hearing on <strong>{{ c.hearing_at|localtime('%A %d %B %Y at %H:%M') }}</strong> · {{ c.hearing_location }}.{% if not hearing_held %} Record the hearing after it takes place.{% endif %}</div></div>{% endif %}
+{% if c.status == 'decided' and c.appeal_deadline %}<div class="alert alert-info">{{ icon('rotate-ccw') }}<div>{% if c.appeal_deadline >= today %}The employee can appeal until <strong>{{ c.appeal_deadline.strftime('%d %b %Y') }}</strong>.{% else %}The appeal window closed on {{ c.appeal_deadline.strftime('%d %b %Y') }} without an appeal. You can close the case.{% endif %}{% if c.acknowledged_at %} Decision acknowledged {{ c.acknowledged_at|localtime('%d %b %Y') }}.{% endif %}</div></div>{% endif %}
+
+<div class="grid grid-main-aside">
+<div>
+  <section class="card"><div class="card-header"><h2>{{ 'Allegation' if c.kind == 'disciplinary' else 'Grievance' }}</h2></div>
+    <div class="card-body">
+      <dl class="case-facts">
+        <div><dt>{{ c.subject_label }}</dt><dd><a href="{{ url_for('employees.show', employee_id=c.employee_id) }}">{{ c.employee.full_name }}</a> <span class="meta">· {{ c.employee.employee_number }}{% if c.employee.position %} · {{ c.employee.position.title }}{% endif %}{% if c.employee.department %} · {{ c.employee.department.name }}{% endif %}</span></dd></div>
+        {% if c.respondent %}<div><dt>About</dt><dd>{{ c.respondent.full_name }} <span class="meta">· can't see this case</span></dd></div>{% endif %}
+        <div><dt>Category</dt><dd>{{ c.category_label }}{% if c.severity %} · {{ c.severity_label }}{% endif %}</dd></div>
+        {% if c.incident_date %}<div><dt>Date of incident</dt><dd>{{ c.incident_date.strftime('%d %b %Y') }}</dd></div>{% endif %}
+        <div><dt>Reported</dt><dd>{{ c.created_at|localtime('%d %b %Y') }} · {{ {'hr': 'by HR', 'manager': 'by line manager', 'employee': 'through self-service'}[c.source] }}{% if c.reported_by and c.source != 'employee' %} ({{ c.reported_by.full_name }}){% endif %}</dd></div>
+      </dl>
+      <div class="case-summary">{{ c.summary|paragraphs }}</div>
+      {% if c.desired_outcome %}<h3 class="small muted" style="margin-top:var(--space-4)">Outcome sought</h3>{{ c.desired_outcome|paragraphs }}{% endif %}
+      {% if c.outcome %}<div class="case-outcome">
+        <h3>Decision · {{ c.outcome_label }}</h3>
+        {% if c.appeal_outcome %}<p class="small"><strong>Appeal:</strong> {{ c.appeal_outcome_label }}{% if c.final_outcome != c.outcome %} — originally {{ c.original_outcome_label|lower }}{% endif %}</p>{% endif %}
+        {% if c.appeal_outcome %}<div class="case-appeal-reasons">{{ c.appeal_reasons|paragraphs }}<p class="small muted">Appeal decided by {{ c.appeal_decided_by.full_name if c.appeal_decided_by else '—' }}. Original reasons:</p></div>{% endif %}
+        {{ c.outcome_reasons|paragraphs }}
+        <p class="small muted">{% if c.sanction_effective %}Effective {{ c.sanction_effective.strftime('%d %b %Y') }}{% endif %}{% if c.warning_expires_on %} · warning live until {{ c.warning_expires_on.strftime('%d %b %Y') }}{% endif %}{% if c.sanction_until %} · unpaid suspension until {{ c.sanction_until.strftime('%d %b %Y') }}{% endif %}{% if c.decided_by %} · decided by {{ c.decided_by.full_name }}{% endif %}</p>
+        {% if c.final_outcome in ('dismissal', 'summary_dismissal', 'demotion', 'suspension') and current_user.has_permission('employees.manage') %}<p class="small">{{ icon('info', 'icon-sm') }} The employee record isn't changed automatically. <a href="{{ url_for('employees.show', employee_id=c.employee_id, tab='employment') }}">Record the {{ 'termination' if 'dismissal' in c.final_outcome else ('demotion' if c.final_outcome == 'demotion' else 'status change') }} on the employee record</a>.</p>{% endif %}
+      </div>{% endif %}
+    </div></section>
+
+  <section class="card" id="timeline"><div class="card-header"><h2>Case file</h2><span class="small muted">{{ events|length }} entr{{ 'y' if events|length == 1 else 'ies' }} · oldest last</span></div>
+    {% if contribute and c.status not in ('closed', 'withdrawn') %}
+    <form method="post" action="{{ url_for('relations.note', cid=c.id) }}" enctype="multipart/form-data" class="card-body form case-note" novalidate>
+      {{ forms.note.csrf_token }}
+      {{ field(forms.note.body, rows=2, placeholder="Add an investigation note, witness statement summary or file note") }}
+      <div class="flex gap-2 items-center" style="flex-wrap:wrap">{{ forms.note.file(accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", **{'aria-label': 'Attach evidence'}) }}<button class="btn btn-secondary btn-sm" type="submit">{{ icon('plus', 'icon-sm') }}Add to case file</button><span class="small muted">Notes and evidence are never shown to the employee.</span></div>
+    </form>{% endif %}
+    {{ timeline(c, events) }}
+  </section>
+</div>
+
+<aside>
+  {% if manage and c.status not in ('closed', 'withdrawn') %}
+  <section class="card"><div class="card-header"><h2>Next steps</h2></div><div class="card-body case-actions">
+    {% if c.status == 'open' %}
+      {% call action('investigate', 'Start the investigation', 'search', True) %}
+      <form method="post" action="{{ url_for('relations.investigate', cid=c.id) }}" class="form">{{ post_form.csrf_token }}
+        <div class="field"><label for="inv-note">Plan (optional)</label><textarea id="inv-note" name="note" rows="2" maxlength="10000" placeholder="Witnesses to interview, records to check"></textarea></div>
+        <p class="small muted">Add investigators under People so they can record notes and evidence.</p>
+        <button class="btn btn-primary btn-sm" type="submit">Start investigation</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.kind == 'disciplinary' and c.status in ('open', 'investigation', 'query') %}
+      {% call action('query', 'Issue a query' if c.status != 'query' else 'Issue a further query', 'mail', c.status == 'investigation') %}
+      {% set f = forms.query %}
+      <form method="post" action="{{ url_for('relations.issue_query', cid=c.id) }}" class="form" novalidate>{{ f.csrf_token }}
+        {{ field(f.allegations, rows=5, hint="Set out each allegation clearly. The employee sees this in the query letter.") }}
+        {{ field(f.due, hint="Give a reasonable time to respond — " ~ 5 ~ " days is the default.") }}
+        {{ signatory(f) }}
+        <button class="btn btn-primary btn-sm" type="submit" data-confirm="The employee is notified and can respond online." data-confirm-title="Issue the query letter?">Issue query letter</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.status == 'query' and not c.query_responded_at %}
+      {% call action('response', 'Record a response received on paper', 'reply') %}
+      {% set f = forms.response %}
+      <form method="post" action="{{ url_for('relations.record_response', cid=c.id) }}" enctype="multipart/form-data" class="form" novalidate>{{ f.csrf_token }}
+        {{ field(f.body, rows=3, label="Summary of the response") }}{{ field(f.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", hint="Scan of the written response.") }}
+        <button class="btn btn-secondary btn-sm" type="submit">Record response</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.status in ('open', 'investigation', 'query', 'hearing') %}
+      {% call action('hearing', ('Reschedule the ' if c.status == 'hearing' else 'Schedule a ') ~ ('hearing' if c.kind == 'disciplinary' else 'grievance meeting'), 'calendar-days', c.status == 'query' and (c.query_responded_at or c.query_due < today)) %}
+      {% set f = forms.hearing %}
+      <form method="post" action="{{ url_for('relations.hearing', cid=c.id) }}" class="form" novalidate>{{ f.csrf_token }}
+        <div class="form-grid">{{ field(f.when) }}{{ field(f.location, placeholder="e.g. HR meeting room, Tema") }}</div>
+        <div class="field"><label>Panel</label><ul class="pick-list compact">{% for ch in f.panel.choices %}<li><label class="checkbox"><input type="checkbox" name="{{ f.panel.name }}" value="{{ ch.value }}"> {{ ch.label }}</label></li>{% endfor %}</ul><span class="hint">Panel members get access to the case. People involved in the case aren't listed.</span></div>
+        {{ field(f.note, rows=2) }}
+        <p class="small muted">The invitation tells the employee they may bring a colleague or union representative and any witnesses or documents.</p>
+        {{ signatory(f) }}
+        <button class="btn btn-primary btn-sm" type="submit">Send invitation</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.status == 'hearing' %}
+      {% call action('record', 'Record the hearing', 'users', c.hearing_at and c.hearing_at|localtime('%Y-%m-%d') <= today.isoformat() and not hearing_held) %}
+      {% set f = forms.record %}
+      <form method="post" action="{{ url_for('relations.record_hearing', cid=c.id) }}" enctype="multipart/form-data" class="form" novalidate>{{ f.csrf_token }}
+        {{ field(f.minutes, rows=5, hint="Who attended, the employee's explanation, witnesses heard, anything agreed.") }}
+        <label class="checkbox">{{ f.attended() }} {{ f.attended.label.text }}</label>
+        {{ field(f.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", label="Signed minutes (optional)") }}
+        <button class="btn btn-secondary btn-sm" type="submit">Save hearing record</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.kind == 'disciplinary' and c.status in ('open', 'investigation', 'query', 'hearing') and not c.is_suspended %}
+      {% call action('suspend', 'Suspend pending investigation', 'pause') %}
+      {% set f = forms.suspend %}
+      <form method="post" action="{{ url_for('relations.suspend', cid=c.id) }}" class="form" novalidate>{{ f.csrf_token }}
+        <div class="form-grid">{{ field(f.start) }}{{ field(f.until) }}</div>
+        <label class="checkbox">{{ f.paid() }} {{ f.paid.label.text }}</label>
+        {{ field(f.reason, rows=2, hint="Shared with the employee. Suspension pending investigation is not a sanction.") }}
+        <button class="btn btn-secondary btn-sm" type="submit" data-confirm="The employee will be notified." data-confirm-title="Suspend {{ c.employee.full_name }}?">Suspend</button></form>
+      {% endcall %}
+    {% endif %}
+    {% if c.status in ('open', 'investigation', 'query', 'hearing') %}
+      {% call action('decide', 'Record the decision', 'gavel', c.status == 'hearing' and hearing_held) %}
+      {% if not can_decide %}<p class="small muted">As the investigator, you can't decide this case.</p>{% else %}
+      {% set f = forms.decision %}
+      <form method="post" action="{{ url_for('relations.decide', cid=c.id) }}" class="form" novalidate>{{ f.csrf_token }}
+        {{ field(f.outcome) }}
+        {% if c.kind == 'disciplinary' %}<p class="small muted">{% if not heard %}{{ icon('info', 'icon-sm') }} No query or hearing yet: only “no case to answer” or counselling are possible.{% elif not hearing_held %}{{ icon('info', 'icon-sm') }} Demotion and dismissal need a recorded hearing.{% else %}Warnings stay live for {{ warning_months.verbal_warning }} months (verbal) or {{ warning_months.written_warning }} months (written and final) unless you set another date.{% endif %}</p>{% endif %}
+        {{ field(f.reasons, rows=5, hint="Shared with the employee in the outcome letter. Explain the findings and why this outcome is fair.") }}
+        <div class="form-grid">{{ field(f.effective) }}{% if c.kind == 'disciplinary' %}{{ field(f.warning_expires, hint="Warnings only.") }}{{ field(f.suspension_until, hint="Unpaid suspension only.") }}{% endif %}{{ field(f.appeal_days, inputmode="numeric") }}</div>
+        {{ signatory(f) }}
+        <button class="btn btn-primary btn-sm" type="submit" data-confirm="The outcome letter is issued and the employee notified. This can't be undone; changes go through an appeal." data-confirm-title="Record the decision?">Issue outcome letter</button></form>
+      {% endif %}
+      {% endcall %}
+    {% endif %}
+    {% if c.status == 'decided' %}
+      {% call action('appeal', 'Record an appeal received on paper', 'rotate-ccw') %}
+      {% set f = forms.appeal %}
+      <form method="post" action="{{ url_for('relations.record_appeal', cid=c.id) }}" enctype="multipart/form-data" class="form" novalidate>{{ f.csrf_token }}
+        {{ field(f.grounds, rows=3) }}{{ field(f.file, accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx") }}
+        <button class="btn btn-secondary btn-sm" type="submit">Record appeal</button></form>
+      {% endcall %}
+      {% call action('close', 'Close the case', 'check-check', c.appeal_deadline and c.appeal_deadline < today) %}
+      {% if c.appeal_deadline and c.appeal_deadline >= today %}<p class="small muted">You can close the case after the appeal window ends on {{ c.appeal_deadline.strftime('%d %b %Y') }}.</p>
+      {% else %}<form method="post" action="{{ url_for('relations.close', cid=c.id) }}" class="form">{{ post_form.csrf_token }}
+        <div class="field"><label for="close-note">Closing note (optional)</label><input id="close-note" type="text" name="note" maxlength="500" placeholder="No appeal was lodged."></div>
+        <button class="btn btn-primary btn-sm" type="submit">Close case</button></form>{% endif %}
+      {% endcall %}
+    {% endif %}
+    {% if c.status == 'appeal' %}
+      {% call action('appeal-decide', 'Decide the appeal', 'gavel', True) %}
+      {% if not can_decide_appeal %}<p class="small muted">The appeal must be decided by someone other than {{ 'you, as you made the original decision' if current_user.id == c.decided_by_id else 'the investigator' }}. Add an appeal officer under People with the handler role.</p>
+      {% else %}{% set f = forms.appeal_decision %}
+      <div class="small"><strong>Grounds:</strong>{{ c.appeal_grounds|paragraphs }}</div>
+      <form method="post" action="{{ url_for('relations.decide_appeal', cid=c.id) }}" class="form" novalidate>{{ f.csrf_token }}
+        <div class="form-grid">{{ field(f.result) }}{{ field(f.new_outcome, hint="Only when the decision is varied.") }}</div>
+        {{ field(f.reasons, rows=4) }}{{ signatory(f) }}
+        <button class="btn btn-primary btn-sm" type="submit" data-confirm="The appeal outcome letter is issued and the case closed." data-confirm-title="Record the appeal decision?">Issue appeal decision</button></form>{% endif %}
+      {% endcall %}
+    {% endif %}
+    {% if c.status in ('open', 'investigation', 'query', 'hearing') %}
+      {% call action('withdraw', 'Withdraw — no further action', 'ban') %}
+      <form method="post" action="{{ url_for('relations.withdraw', cid=c.id) }}" class="form" data-confirm="{{ 'The employee will be told no further action will be taken.' if c.kind == 'disciplinary' else 'The employee will be told the grievance was withdrawn.' }}" data-confirm-title="Withdraw {{ c.reference }}?">{{ post_form.csrf_token }}
+        <div class="field"><label for="wd-reason" class="required">Reason</label><input id="wd-reason" type="text" name="reason" required maxlength="2000"></div>
+        <button class="btn btn-danger btn-sm" type="submit">Withdraw case</button></form>
+      {% endcall %}
+    {% endif %}
+  </div></section>
+  {% endif %}
+
+  <section class="card" id="people"><div class="card-header"><h2>People with access</h2>{% if c.restricted %}{{ badge('Restricted', 'neutral', False) }}{% endif %}</div>
+    <ul class="list">
+      <li class="list-item" style="justify-content:space-between"><span><strong>{{ c.handler.full_name if c.handler else 'No handler yet' }}</strong><div class="meta">Case handler</div></span></li>
+      {% for a in access if a.user_id != c.handler_id %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span><strong>{{ a.user.full_name }}</strong><div class="meta">{{ a.role_label }}</div></span>
+        {% if manage %}{{ post_button(url_for('relations.revoke_access', cid=c.id, aid=a.id), 'Remove', None, 'btn-ghost btn-sm', confirm=a.user.full_name ~ ' will no longer see this case.', confirm_title='Remove access?', aria_label='Remove ' ~ a.user.full_name) }}{% endif %}</li>{% endfor %}
+      {% if not c.restricted %}<li class="list-item"><span class="small muted">{{ icon('users', 'icon-sm') }} Also visible to the HR team (employee relations permission).</span></li>{% endif %}
+    </ul>
+    {% if manage %}<div class="card-body form" style="border-top:1px solid var(--border)">
+      {% if handlers %}<form method="post" action="{{ url_for('relations.assign_handler', cid=c.id) }}" class="inline-form approval-decline">{{ post_form.csrf_token }}
+        <select name="handler_id" aria-label="Case handler" class="input-sm">{% for u in handlers %}<option value="{{ u.id }}" {% if u.id == c.handler_id %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}</select>
+        <button class="btn btn-secondary btn-sm" type="submit">{{ 'Change handler' if c.handler_id else 'Assign handler' }}</button></form>{% endif %}
+      {% set f = forms.access %}
+      <form method="post" action="{{ url_for('relations.grant_access', cid=c.id) }}" class="access-form">{{ f.csrf_token }}
+        {{ f.user_id(class="input-sm", **{'aria-label': 'Person'}) }}{{ f.role(class="input-sm", **{'aria-label': 'Role'}) }}
+        <button class="btn btn-secondary btn-sm" type="submit">{{ icon('user-plus', 'icon-sm') }}Add</button></form>
+      <p class="small muted" style="margin:0">Investigators and panel members can add notes and evidence. The employee{% if c.respondent %} and the person complained about{% endif %} can never be added.</p>
+      {% if c.restricted %}{{ post_button(url_for('relations.restrict', cid=c.id, op='unrestrict'), 'Make visible to the HR team', 'unlock', 'btn-ghost btn-sm') }}
+      {% else %}{{ post_button(url_for('relations.restrict', cid=c.id, op='restrict'), 'Restrict to this list', 'lock', 'btn-ghost btn-sm', confirm='Other HR team members will no longer see the case.', confirm_title='Restrict this case?') }}{% endif %}
+    </div>{% endif %}
+  </section>
+  {% if my_role %}<p class="small muted">Your role on this case: {{ my_role|replace('_', ' ') }}.</p>{% endif %}
+</aside>
+</div>
+{% endblock %}

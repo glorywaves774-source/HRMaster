@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Public holidays {{ year }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Attendance register', url_for('attendance.register')), ('Public holidays', None)]) }}
+<div class="page-header">
+  <div><h1>Holidays {{ year }}</h1><p>Days nobody is expected to work. Attendance on these days counts as holiday work (overtime).</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.holidays', year=year - 1) }}">{{ icon('chevron-left', 'icon-sm') }}{{ year - 1 }}</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.holidays', year=year + 1) }}">{{ year + 1 }}{{ icon('chevron-right', 'icon-sm') }}</a>
+  </div>
+</div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    {% if holidays %}
+    <ul class="list">{% for h in holidays %}
+      <li class="list-item" style="align-items:center">
+        <span class="list-icon">{{ h.date.day }}</span>
+        <div style="flex:1"><strong>{{ h.name }}</strong> {{ badge('Statutory', 'info') if h.kind == 'statutory' else badge('Organization', 'neutral') }}
+          <div class="meta">{{ h.date.strftime('%A %d %B') }}{% if h.notes %} · {{ h.notes }}{% endif %}</div></div>
+        {% if h.date < today %}<span class="small muted">Past</span>{% endif %}
+        {{ post_button(url_for('attendance.delete_holiday', hid=h.id), '', 'trash-2', 'btn-ghost btn-sm btn-icon', confirm=h.name ~ ' on ' ~ h.date.strftime('%d %b') ~ ' will be removed and attendance recalculated.', confirm_title='Remove holiday?', confirm_ok='Remove', aria_label='Remove ' ~ h.name) }}
+      </li>{% endfor %}</ul>
+    {% else %}{{ empty_state('sun', 'No holidays for ' ~ year, 'Load the public holidays for your country, then add any organization-specific days.') }}{% endif %}
+  </section>
+  <aside>
+    {% if provider %}
+    <section class="card">
+      <div class="card-header"><div><h3>{{ icon('landmark', 'icon-sm') }} Load Ghana public holidays</h3><p>Generated from Act 601 as amended in 2025: midweek holidays move to Friday, weekend ones to Monday.</p></div></div>
+      <form method="post" action="{{ url_for('attendance.load_holidays') }}" class="card-body form">
+        {{ load_form.csrf_token }}
+        {{ field(load_form.year, inputmode="numeric") }}
+        <div class="alert alert-warning mb-0">{{ icon('triangle-alert') }}<p><strong>Eid-ul-Fitr, Shaqq Day and Eid-ul-Adha</strong> follow the lunar calendar and are announced each year by the Ministry of the Interior. Add them below when announced. Check every generated date against official announcements, since the President can change observance by Executive Instrument.</p></div>
+        <div><button class="btn btn-primary" type="submit">Load holidays</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-header"><h3>Add a holiday</h3></div>
+      <form method="post" action="{{ url_for('attendance.add_holiday') }}" class="card-body form">
+        {{ form.csrf_token }}
+        {{ field(form.date) }}
+        {{ field(form.name, placeholder="e.g. Eid-ul-Fitr, Staff retreat") }}
+        {{ field(form.kind) }}
+        <div><button class="btn btn-secondary" type="submit">{{ icon('plus', 'icon-sm') }}Add</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

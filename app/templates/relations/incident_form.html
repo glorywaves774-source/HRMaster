@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}Report a conduct issue{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Grievances and cases', url_for('relations.my_cases')), ('Report a conduct issue', None)]) }}
+<div class="page-header"><div><h1>Report a conduct issue</h1><p>Report a possible disciplinary matter in your team to HR. HR decides whether to take it further; the employee isn't told about your report until HR acts.</p></div></div>
+<form method="post" class="card" style="max-width:780px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.employee_id) }}{{ field(form.incident_date) }}{{ field(form.category) }}{{ field(form.severity) }}</div>
+    {{ field(form.title, placeholder="e.g. Absent without permission 3–5 November") }}
+    {{ field(form.summary, rows=7, hint="Facts only: what happened, when, where, who saw it. Attach evidence later if HR asks.") }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('relations.my_cases') }}">Cancel</a><button class="btn btn-primary" type="submit">{{ icon('send', 'icon-sm') }}Report to HR</button></div>
+</form>
+{% endblock %}

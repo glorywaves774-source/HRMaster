@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "documents/_macros.html" import ack_bar with context %}
+{% block title %}Document library{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Library', None)]) }}
+<div class="page-header"><div><h1>Document library</h1><p>Policies, the handbook and forms for employees. Each upload is kept as a numbered version.</p></div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('documents.new_document') }}">{{ icon('upload', 'icon-sm') }}Publish a document</a></div></div>
+<div class="grid grid-main-aside">
+<section class="card">
+  <div class="card-body chip-row" style="border-bottom:1px solid var(--border)">
+    <a class="chip {% if not cat %}active{% endif %}" href="{{ url_for('documents.library', show=show) }}">All</a>
+    {% for c in cats %}<a class="chip {% if cat == c.id %}active{% endif %}" href="{{ url_for('documents.library', category=c.id, show=show) }}">{{ c.name }}</a>{% endfor %}
+    <a class="chip {% if show == 'archived' %}active{% endif %}" href="{{ url_for('documents.library', show='active' if show == 'archived' else 'archived') }}">{{ icon('archive', 'icon-sm') }}{{ 'Showing archived' if show == 'archived' else 'Archived' }}</a>
+  </div>
+  {% if docs %}<ul class="list">{% for d in docs %}
+    <li class="list-item" style="flex-wrap:wrap;align-items:flex-start"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span>
+      <div style="flex:1;min-width:220px"><a href="{{ url_for('documents.library_document', did=d.id) }}"><strong>{{ d.title }}</strong></a>
+        <div class="meta">{{ d.category.name }} · version {{ d.current_version.number if d.current_version else '—' }} · {{ d.audience_label }}{% if d.review_date %} · review {{ d.review_date.strftime('%d %b %Y') }}{% endif %}</div>
+        {% if stats[d.id] %}<div class="flex gap-2 items-center" style="margin-top:6px">{{ ack_bar(stats[d.id]) }}</div>{% endif %}</div>
+      <div class="flex gap-1" style="flex-wrap:wrap">{% if d.requires_acknowledgement %}{{ badge('Acknowledgement', 'info', False) }}{% endif %}{% if d.review_due %}{{ badge('Review due', 'warning') }}{% endif %}</div></li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('book-open', 'No documents here' if cat or show == 'archived' else 'The library is empty', 'Publish your employee handbook, leave policy or code of conduct, and ask employees to confirm they have read it.', url_for('documents.new_document'), 'Publish a document') }}{% endif %}
+</section>
+<section class="card"><div class="card-header"><h3>Categories</h3></div>
+  <ul class="list">{% for c in cats %}<li class="list-item"><span>{{ c.name }}</span></li>{% endfor %}</ul>
+  <form method="post" action="{{ url_for('documents.add_category') }}" class="card-body approval-decline">{{ cat_form.csrf_token }}
+    {{ cat_form.name(class="input-sm", placeholder="New category", **{'aria-label': 'New category'}) }}<button class="btn btn-secondary btn-sm" type="submit">Add</button></form>
+</section>
+</div>
+{% endblock %}

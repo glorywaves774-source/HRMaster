@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, field, breadcrumbs with context %}
+{% block title %}My requests{% endblock %}
+{% block content %}
+{{ breadcrumbs([('My home', url_for('ess.home')), ('My requests', None)]) }}
+<div class="page-header"><div><h1>My requests</h1><p>Letters, copies of documents and questions for HR.</p></div></div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>History</h2></div>
+    {% if items %}
+    <ul class="list">{% for r in items %}
+      <li class="list-item"><span class="list-icon">{{ icon(request_kinds[r.kind][1], 'icon-sm') }}</span>
+        <div style="flex:1;min-width:0"><a href="{{ url_for('ess.request_detail', req_id=r.id) }}"><strong>{{ r.title }}</strong></a>
+          <div class="meta">{{ r.created_at|dt }}{% if r.reference %} · <span class="mono">{{ r.reference }}</span>{% endif %}{% if r.purpose %} · {{ r.purpose }}{% endif %}</div></div>
+        {{ badge(req_labels[r.status], req_tones[r.status], False) }}</li>
+    {% endfor %}</ul>
+    {% else %}{{ empty_state('inbox', 'No requests yet', 'Need an employment letter or have a question for HR? Use the form.') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card" id="new">
+      <div class="card-header"><h3>New request</h3></div>
+      <form method="post" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        {{ field(form.kind, **{'data-request-kind': ''}) }}
+        {% for k, v in request_kinds.items() %}<p class="small muted" data-kind-help="{{ k }}" style="margin-top:-8px">{{ v[4] }}</p>{% endfor %}
+        <div data-kinds="general">{{ field(form.subject) }}</div>
+        <div data-kinds="introduction_letter employment_letter salary_letter">{{ field(form.addressee, rows=2, hint="Leave blank for “To whom it may concern”.", placeholder="e.g. The Manager, GCB Bank, Ring Road Branch") }}</div>
+        <div data-kinds="introduction_letter employment_letter salary_letter">{{ field(form.purpose, placeholder="e.g. Car loan application") }}</div>
+        <div data-kinds="document_copy general">{{ field(form.details, rows=4) }}</div>
+        <div><button class="btn btn-primary" type="submit">{{ icon('send', 'icon-sm') }}Send to HR</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

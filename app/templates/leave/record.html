@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}Record leave{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave overview', url_for('leave.overview')), ('Record leave', None)]) }}
+<div class="page-header"><div><h1>Record leave</h1><p>For paper applications or past leave. Recorded leave is approved immediately and still checked against balances, overlaps and policy limits.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:720px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.employee_id) }}
+    {{ field(form.leave_type_id) }}
+    <div class="form-grid">{{ field(form.start_date) }}{{ field(form.end_date) }}</div>
+    {{ field(form.reason, rows=2) }}
+    {{ field(form.relief_employee_id) }}
+    {{ field(form.attachment, accept=".pdf,.png,.jpg,.jpeg,.webp,.docx") }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('leave.overview') }}">Cancel</a><button class="btn btn-primary" type="submit">Record leave</button></div>
+</form>
+{% endblock %}

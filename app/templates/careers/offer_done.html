@@ -1,0 +1,10 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block page_title %}Thank you{% endblock %}
+{% block content %}
+<div class="card careers-message"><div class="card-body">
+  <div class="stat-icon {{ 'teal' if offer.status == 'accepted' else '' }}">{{ icon('check' if offer.status == 'accepted' else 'info') }}</div>
+  {% if offer.status == 'accepted' %}<h1>Welcome aboard!</h1><p>Thank you for accepting our offer. {{ org.name }} will contact you about your first day and the documents to bring (Ghana Card, SSNIT number, bank details and certificates).</p>
+  {% else %}<h1>Thank you for letting us know</h1><p>We're sorry it didn't work out this time and wish you every success.</p>{% endif %}
+</div></div>
+{% endblock %}

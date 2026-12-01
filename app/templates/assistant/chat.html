@@ -1,0 +1,61 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button with context %}
+{% from "assistant/_usage.html" import usage_meter %}
+{% block title %}HR assistant{% endblock %}
+{% macro source_link(c) -%}
+{% if current_user.has_permission('documents.manage') %}{{ url_for('documents.library_document', did=c.document_id) }}{% else %}{{ url_for('documents.my_document', did=c.document_id) }}{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="page-header"><div><h1>HR assistant</h1><p>Ask about company policies, the handbook, holidays and your own leave. Answers come from your organization's documents, with sources.</p></div>
+  <div class="page-actions">{{ usage_meter(used, allowance, generates) }}{% if conv %}<a class="btn btn-secondary" href="{{ url_for('assistant.index') }}">{{ icon('plus', 'icon-sm') }}New question</a>{% endif %}</div></div>
+<div class="grid ai-layout">
+  <section class="card ai-thread">
+    {% if not messages %}
+    <div class="card-body ai-empty">
+      <div class="stat-icon teal" style="width:48px;height:48px">{{ icon('bot') }}</div>
+      <h2>What would you like to know?</h2>
+      <p class="muted">For example:</p>
+      <div class="ai-suggestions">
+        {% for q in ['How many days of annual leave do I have left?', 'What is the procedure for reporting sick?', 'When is the next public holiday?', 'Can I carry over unused leave?'] %}
+        <form method="post" action="{{ url_for('assistant.ask') }}">{{ form.csrf_token }}<input type="hidden" name="question" value="{{ q }}"><button class="chip" type="submit">{{ q }}</button></form>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <ol class="ai-messages" aria-live="polite">
+      {% for m in messages %}
+      <li id="m{{ m.id }}" class="ai-msg ai-{{ m.role }}">
+        {% if m.role == 'user' %}<div class="ai-bubble">{{ m.content }}</div>
+        {% else %}
+        <div class="ai-avatar" aria-hidden="true">{{ icon('bot', 'icon-sm') }}</div>
+        <div class="ai-answer">
+          <div class="ai-meta">{% if m.mode == 'ai' %}{{ badge('AI answer', 'info', False) }}{% else %}{{ badge('Matching passages', 'neutral', False) }}{% endif %}<span class="meta">{{ m.created_at|localtime('%d %b, %H:%M') }}</span></div>
+          <div class="ai-text">{{ m.content|paragraphs }}</div>
+          {% if m.citations %}<div class="ai-sources"><div class="small muted">{{ 'Sources' if m.mode == 'ai' else 'Passages' }}</div>
+            {% for c in m.citations %}<a class="ai-source" href="{{ source_link(c) }}"><span class="ai-source-n">{{ c.n }}</span><span><strong>{{ c.title }}</strong> <span class="meta">v{{ c.version }}{% if c.heading %} · {{ c.heading }}{% endif %}</span>{% if m.mode != 'ai' %}<span class="ai-excerpt">{{ c.excerpt }}{% if c.excerpt|length >= 400 %}…{% endif %}</span>{% endif %}</span></a>{% endfor %}</div>{% endif %}
+          {% if m.mode == 'ai' %}<div class="ai-feedback">
+            <span class="small muted">AI can be wrong — check the source. HR has the final word.</span>
+            <form method="post" action="{{ url_for('assistant.feedback', mid=m.id, value='up') }}" class="inline-form">{{ post_form.csrf_token }}<button class="btn btn-ghost btn-sm{% if m.feedback == 1 %} is-on{% endif %}" type="submit" aria-label="Helpful" aria-pressed="{{ 'true' if m.feedback == 1 else 'false' }}">{{ icon('thumbs-up', 'icon-sm') }}</button></form>
+            <form method="post" action="{{ url_for('assistant.feedback', mid=m.id, value='down') }}" class="inline-form">{{ post_form.csrf_token }}<button class="btn btn-ghost btn-sm{% if m.feedback == -1 %} is-on{% endif %}" type="submit" aria-label="Not helpful" aria-pressed="{{ 'true' if m.feedback == -1 else 'false' }}">{{ icon('thumbs-down', 'icon-sm') }}</button></form>
+          </div>{% endif %}
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <form method="post" action="{{ url_for('assistant.ask') }}" class="ai-ask" novalidate>
+      {{ form.csrf_token }}{% if conv %}<input type="hidden" name="conversation_id" value="{{ conv.id }}">{% endif %}
+      <label for="question" class="sr-only">Your question</label>
+      <textarea id="question" name="question" rows="2" maxlength="1000" required placeholder="{{ 'Ask a follow-up question' if conv else 'Ask about a policy, the handbook or your leave…' }}"></textarea>
+      <button class="btn btn-primary" type="submit">{{ icon('send', 'icon-sm') }}<span>Ask</span></button>
+    </form>
+  </section>
+  <aside class="card ai-history"><div class="card-header"><h3>Your recent questions</h3></div>
+    {% if history %}<ul class="list">{% for h in history %}<li class="list-item{% if conv and conv.id == h.id %} is-current{% endif %}" style="justify-content:space-between;gap:var(--space-2)"><a href="{{ url_for('assistant.conversation', cid=h.id) }}" class="ai-history-link">{{ h.title }}</a>
+      {{ post_button(url_for('assistant.delete', cid=h.id), '', 'trash-2', 'btn-ghost btn-sm', confirm='This conversation will be deleted.', confirm_title="Delete it?", confirm_ok="Delete", aria_label='Delete ' ~ h.title) }}</li>{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">Your questions will be listed here. They're private to you and deleted automatically after a while.</div>{% endif %}
+    <div class="card-body small muted" style="border-top:1px solid var(--border)">{{ icon('lock', 'icon-sm') }} The assistant only reads documents you can open and your own leave. It never sees other people's records.</div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, breadcrumbs with context %}
+{% from "leave/_macros.html" import type_dot with context %}
+{% block title %}Leave calendar{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave overview', url_for('leave.overview')), ('Calendar', None)]) }}
+<div class="page-header">
+  <div><h1>Leave calendar</h1><p>{{ first.strftime('%B %Y') }} · approved leave is solid, pending is striped.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('leave.calendar', month=prev_m, department=dept, all=1 if show_all else None) }}">{{ icon('chevron-left', 'icon-sm') }}Previous</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('leave.calendar', department=dept, all=1 if show_all else None) }}">This month</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('leave.calendar', month=next_m, department=dept, all=1 if show_all else None) }}">Next{{ icon('chevron-right', 'icon-sm') }}</a>
+  </div>
+</div>
+<section class="card">
+  <form class="table-toolbar" method="get">
+    <input type="hidden" name="month" value="{{ first.strftime('%Y-%m') }}">
+    {% if departments %}<select name="department" data-autosubmit aria-label="Department"><option value="">All departments</option>{% for x in departments %}<option value="{{ x.id }}" {% if dept == x.id|string %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>{% endif %}
+    <label class="checkbox"><input type="checkbox" name="all" value="1" data-autosubmit {% if show_all %}checked{% endif %}> Show everyone</label>
+    <span class="leave-legend">{% for t in types %}<span>{{ type_dot(t) }} {{ t.name }}</span>{% endfor %}</span>
+  </form>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="leave-cal">
+      <thead><tr><th class="lc-name">Employee</th>{% for d in days %}<th class="{% if d.weekday() >= 5 %}lc-weekend{% endif %}{% if d in holidays %} lc-holiday{% endif %}{% if d == today %} lc-today{% endif %}" title="{{ holidays[d].name if d in holidays else '' }}"><span>{{ 'MTWTFSS'[d.weekday()] }}</span>{{ d.day }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for e in rows %}<tr>
+        <td class="lc-name"><a href="{{ url_for('employees.show', employee_id=e.id) }}" title="{{ e.full_name }}">{{ e.full_name }}</a></td>
+        {% for d in days %}{% set r = lmap.get((e.id, d)) %}<td class="{% if d.weekday() >= 5 %}lc-weekend{% endif %}{% if d in holidays %} lc-holiday{% endif %}">
+          {% if r and not (r.leave_type.unit == 'working_days' and (d.weekday() >= 5 or d in holidays)) %}<a href="{{ url_for('leave.request_detail', rid=r.id) }}" class="lc-cell {% if r.status == 'pending' %}lc-pending{% endif %}" style="--c: {{ r.leave_type.color }}" title="{{ r.leave_type.name }} ({{ r.status }})"></a>{% endif %}
+        </td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('calendar-check', 'No leave this month', 'Nobody in this view has approved or pending leave in ' ~ first.strftime('%B') ~ '.') }}{% endif %}
+</section>
+{% endblock %}

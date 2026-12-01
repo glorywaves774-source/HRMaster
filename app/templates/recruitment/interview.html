@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, breadcrumbs with context %}
+{% block title %}{{ iv.title }} · {{ app.candidate.full_name }}{% endblock %}
+{% block content %}
+{% set c = app.candidate %}
+{{ breadcrumbs([('My interviews', url_for('recruitment.my_interviews')), (c.full_name ~ ' · ' ~ iv.title, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3"><span class="avatar avatar-lg">{{ c.initials }}</span>
+    <div><h1>{{ iv.title }}: {{ c.full_name }}</h1><p>{{ app.vacancy.title }} · {{ iv.scheduled_at|dt }} · {{ iv.duration_minutes }} min · {{ iv.mode_label }}{% if iv.location %} · {{ iv.location }}{% endif %}</p></div></div>
+  <div class="page-actions">{{ badge(iv.status|capitalize, {'scheduled': 'info', 'completed': 'success', 'cancelled': 'neutral'}[iv.status]) }}
+    {% if app.cv_file or c.cv_file %}<a class="btn btn-secondary" href="{{ url_for('recruitment.cv', app_id=app.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}CV</a>{% endif %}
+    {% if manage %}<a class="btn btn-ghost" href="{{ url_for('recruitment.application', app_id=app.id) }}">Application</a>{% endif %}</div>
+</div>
+<div class="grid grid-main-aside">
+  <div>
+    {% if panelist and iv.status != 'cancelled' %}
+    <section class="card">
+      <div class="card-header"><h2>{{ 'Your score' if mine else 'Score this interview' }}</h2>{% if mine %}{{ badge('Submitted', 'success', False) }}{% endif %}</div>
+      <form method="post" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        <p class="small muted">Rate each criterion from 1 (poor) to 5 (excellent). Score on your own — other panel members' scores are shown after you submit.</p>
+        {% for crit in criteria %}{% set i = loop.index0 %}
+        <fieldset class="rating-row"><legend>{{ crit }}</legend>
+          <div class="rating-options">{% for n in range(1, 6) %}<label><input type="radio" name="r{{ i }}" value="{{ n }}" {% if ratings.get(crit)|string == n|string %}checked{% endif %} required><span>{{ n }}</span></label>{% endfor %}</div>
+        </fieldset>{% endfor %}
+        <div class="form-grid">{{ field(form.recommendation) }}</div>
+        {{ field(form.comments, rows=4, placeholder="Evidence for your ratings: strengths, concerns, follow-up questions") }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}{{ 'Update score' if mine else 'Submit score' }}</button></div>
+      </form>
+    </section>
+    {% elif not panelist %}
+    <div class="alert alert-info">{{ icon('info') }}<p>You're not on this interview panel.</p></div>
+    {% endif %}
+    <section class="card">
+      <div class="card-header"><h2>Panel scores</h2><span class="small muted">{{ iv.scores|length }} of {{ iv.panel|length }} submitted</span></div>
+      {% if visible %}
+      <ul class="list">{% for s in visible %}
+        <li class="list-item" style="flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1;min-width:220px"><strong>{{ s.user.full_name }}</strong> · {{ s.overall }} / 5 · {{ s.recommendation_label }}
+            <div class="small muted">{% for k, val in s.ratings.items() %}{{ k }}: {{ val }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+            {% if s.comments %}<p class="small" style="margin:4px 0 0;white-space:pre-line">{{ s.comments }}</p>{% endif %}</div></li>
+      {% endfor %}</ul>
+      {% elif iv.scores %}<div class="card-body small muted">Submit your own score to see the panel's.</div>
+      {% else %}<div class="card-body small muted">No scores yet.</div>{% endif %}
+    </section>
+  </div>
+  <aside>
+    <section class="card"><div class="card-header"><h3>Panel</h3></div>
+      <ul class="list">{% for u in iv.panel %}<li class="list-item" style="justify-content:space-between"><span>{{ u.full_name }}</span>{% if u.id in iv.scores|map(attribute='user_id')|list %}{{ badge('Scored', 'success', False) }}{% else %}{{ badge('Waiting', 'neutral', False) }}{% endif %}</li>{% endfor %}</ul></section>
+    {% if app.cover_letter %}<section class="card"><div class="card-header"><h3>Cover letter</h3></div><div class="card-body prose small">{{ app.cover_letter|paragraphs }}</div></section>{% endif %}
+  </aside>
+</div>
+{% endblock %}

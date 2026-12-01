@@ -1,0 +1,4 @@
+<nav class="tabs" aria-label="Settings sections">
+  {% if current_user.has_permission('org.settings') %}<a href="{{ url_for('organization.settings') }}" {% if tab == 'profile' %}aria-current="page"{% endif %}>Organization profile</a>{% endif %}
+  {% if current_user.has_permission('org.branding') %}<a href="{{ url_for('organization.branding') }}" {% if tab == 'branding' %}aria-current="page"{% endif %}>Branding</a>{% endif %}
+</nav>

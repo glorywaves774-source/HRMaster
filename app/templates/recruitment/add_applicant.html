@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}Add applicant{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Recruitment', url_for('recruitment.index')), (vacancy.title, url_for('recruitment.vacancy', vacancy_id=vacancy.id)), ('Add applicant', None)]) }}
+<div class="page-header"><div><h1>Add applicant</h1><p>For walk-ins, referrals and agency candidates. Applicants from your careers page are added automatically.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.first_name) }}{{ field(form.last_name) }}{{ field(form.email, type="email") }}{{ field(form.phone, type="tel") }}{{ field(form.location) }}{{ field(form.source) }}</div>
+    {{ field(form.cv, hint="PDF or Word (.docx), up to 10 MB.", accept=".pdf,.docx") }}
+    {{ field(form.cover_letter, rows=3) }}
+    <p class="small muted">Make sure the candidate has agreed to you keeping their details for recruitment (Data Protection Act, 2012).</p>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('recruitment.vacancy', vacancy_id=vacancy.id) }}">Cancel</a><button class="btn btn-primary" type="submit">Add applicant</button></div>
+</form>
+{% endblock %}

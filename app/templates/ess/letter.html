@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, brand_mark with context %}
+{% block title %}{{ data.reference }} · {{ data.employee_name }}{% endblock %}
+{% set d = data %}
+{% set issued = d.issued %}
+{% block content %}
+<div class="no-print page-header">
+  <div><h1>{{ req.kind_label }}</h1><p>{{ d.employee_name }} · <span class="mono">{{ d.reference }}</span></p></div>
+  <div class="page-actions">{% if draft %}{{ badge('Preview — not issued', 'warning') }}{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('hrdesk.hr_request', req_id=req.id) if draft or current_user.id != req.employee.user_id else url_for('ess.request_detail', req_id=req.id) }}">{{ icon('arrow-left', 'icon-sm') }}Back</a>
+    {% if not draft %}<button class="btn btn-primary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button>{% endif %}</div>
+</div>
+<article class="card letter {% if draft %}is-draft{% endif %}">
+  <header class="letter-head">
+    <div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}
+      <div><strong>{{ d.org_name }}</strong>
+        <div class="small muted">{{ d.org_address or '' }}</div>
+        <div class="small muted">{% if d.org_phone %}{{ d.org_phone }}{% endif %}{% if d.org_phone and d.org_email %} · {% endif %}{% if d.org_email %}{{ d.org_email }}{% endif %}</div></div></div>
+  </header>
+  <div class="letter-meta"><span>Our ref: <span class="mono">{{ d.reference }}</span></span><span>{{ issued[8:10]|int }} {{ ['January','February','March','April','May','June','July','August','September','October','November','December'][issued[5:7]|int - 1] }} {{ issued[:4] }}</span></div>
+  <p class="letter-to">{{ d.addressee }}</p>
+  {% set hired = d.hire_date[8:10]|int ~ ' ' ~ ['January','February','March','April','May','June','July','August','September','October','November','December'][d.hire_date[5:7]|int - 1] ~ ' ' ~ d.hire_date[:4] %}
+  {% set who = ((d.employee_title ~ ' ') if d.employee_title else '') ~ d.employee_name %}
+  <p class="letter-subject">{% if d.kind == 'salary_letter' %}CONFIRMATION OF EMPLOYMENT AND SALARY{% elif d.kind == 'introduction_letter' %}LETTER OF INTRODUCTION{% else %}CONFIRMATION OF EMPLOYMENT{% endif %} — {{ d.employee_name|upper }}</p>
+  <p>Dear Sir/Madam,</p>
+  {% if d.kind == 'introduction_letter' %}
+  <p>We write to introduce <strong>{{ who }}</strong> (staff number {{ d.employee_number }}), {% if d.current %}who has been employed{% else %}who was employed{% endif %} by {{ d.org_name }} since {{ hired }}{% if d.position %} as {{ d.position }}{% endif %}{% if d.department %} in the {{ d.department }} department{% endif %}.</p>
+  {% if d.purpose %}<p>This letter is issued in support of: {{ d.purpose }}.</p>{% endif %}
+  <p>We would be grateful for any assistance you can give.</p>
+  {% else %}
+  <p>This is to confirm that <strong>{{ who }}</strong> (staff number {{ d.employee_number }}) {% if d.current %}has been employed by {{ d.org_name }} since {{ hired }}{% else %}was employed by {{ d.org_name }} from {{ hired }}{% if d.exit_date %} to {{ d.exit_date[8:10]|int }} {{ ['January','February','March','April','May','June','July','August','September','October','November','December'][d.exit_date[5:7]|int - 1] }} {{ d.exit_date[:4] }}{% endif %}{% endif %}{% if d.position %} and {{ 'currently holds' if d.current else 'held' }} the position of <strong>{{ d.position }}</strong>{% endif %}{% if d.department %} in the {{ d.department }} department{% endif %}. The employment is {{ d.employment_type|lower }}.</p>
+  {% if d.kind == 'salary_letter' %}<p>The employee's current basic salary is <strong>{{ d.currency }} {{ money(d.salary) }}</strong> per month, before statutory deductions.</p>{% endif %}
+  {% if d.purpose %}<p>This letter is issued at the employee's request for the purpose of: {{ d.purpose }}.</p>{% endif %}
+  {% endif %}
+  {% if d.extra %}{{ d.extra|paragraphs }}{% endif %}
+  <p>Please contact us if you need any further information.</p>
+  <p>Yours faithfully,</p>
+  <div class="letter-sign"><div class="letter-sign-line"></div><strong>{{ d.signatory_name or '……………………' }}</strong><div>{{ d.signatory_title or '' }}</div><div>For: {{ d.org_name }}</div></div>
+  <footer class="letter-foot small muted">This letter was issued through HRMaster+ with reference {{ d.reference }}. To verify it, contact {{ d.org_name }}{% if d.org_email %} at {{ d.org_email }}{% endif %} quoting the reference.</footer>
+</article>
+{% endblock %}

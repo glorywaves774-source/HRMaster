@@ -1,0 +1,21 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import field, password_field with context %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="steps" aria-label="Step 1 of 2"><span class="is-done"></span><span></span></div>
+<h1>Create your account</h1>
+<p class="lead">Start a 14-day free trial. No card required.</p>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.full_name, autocomplete="name", autofocus=True, placeholder="Ama Mensah") }}
+  {{ field(form.email, autocomplete="email", placeholder="you@organization.com") }}
+  {{ password_field(form.password, hint="At least 10 characters, with letters and numbers.", autocomplete="new-password") }}
+  {{ password_field(form.confirm, autocomplete="new-password") }}
+  <div class="field {% if form.accept_terms.errors %}has-error{% endif %}">
+    <label class="checkbox">{{ form.accept_terms() }} {{ form.accept_terms.label.text }}</label>
+    {% for e in form.accept_terms.errors %}<span class="error">{{ e }}</span>{% endfor %}
+  </div>
+  <button type="submit" class="btn btn-primary btn-lg btn-block">Continue</button>
+</form>
+<p class="auth-alt">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}

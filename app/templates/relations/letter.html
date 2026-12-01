@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, brand_mark with context %}
+{% set months = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+{% macro long(iso) -%}{% if iso %}{{ iso[8:10]|int }} {{ months[iso[5:7]|int - 1] }} {{ iso[:4] }}{% endif %}{%- endmacro %}
+{% block title %}{{ d.reference }} · {{ d.employee_name }}{% endblock %}
+{% block content %}
+<div class="no-print page-header">
+  <div><h1>{{ e.letter_label }}</h1><p>{{ d.employee_name }} · <span class="mono">{{ d.reference }}</span> · issued {{ long(d.issued) }}</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('relations.my_case', cid=c.id) if own else url_for('relations.case', cid=c.id) }}">{{ icon('arrow-left', 'icon-sm') }}Back to the case</a>
+    <button class="btn btn-primary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button></div>
+</div>
+<article class="card letter">
+  <header class="letter-head">
+    <div class="ps-org">{% if org.logo_file_id %}<img src="{{ url_for('organization.logo') }}" alt="" class="ps-logo">{% else %}{{ brand_mark(org) }}{% endif %}
+      <div><strong>{{ d.org_name }}</strong>
+        <div class="small muted">{{ d.org_address or '' }}</div>
+        <div class="small muted">{% if d.org_phone %}{{ d.org_phone }}{% endif %}{% if d.org_phone and d.org_email %} · {% endif %}{% if d.org_email %}{{ d.org_email }}{% endif %}</div></div></div>
+  </header>
+  <div class="letter-meta"><span>Our ref: <span class="mono">{{ d.reference }}</span></span><span>{{ long(d.issued) }}</span></div>
+  <p class="letter-to"><strong>PRIVATE AND CONFIDENTIAL</strong><br>{{ ((d.employee_title ~ ' ') if d.employee_title else '') ~ d.employee_name }}<br>Staff number {{ d.employee_number }}{% if d.position %}<br>{{ d.position }}{% endif %}{% if d.department %}, {{ d.department }}{% endif %}</p>
+  <p>Dear {{ (d.employee_title ~ ' ' ~ d.employee_name.split(' ')[-1]) if d.employee_title else d.employee_name }},</p>
+
+  {% if d.kind == 'query' %}
+  <p class="letter-subject">QUERY — {{ d.case_title|upper }}</p>
+  <p>It has been brought to the attention of management that{% if d.incident_date %}, on or about {{ long(d.incident_date) }},{% endif %} the following occurred:</p>
+  <div class="letter-quote">{{ d.allegations|paragraphs }}</div>
+  <p>You are hereby requested to explain in writing why disciplinary action should not be taken against you. Your written response should reach the Human Resources office no later than <strong>{{ long(d.due) }}</strong>. You may respond in writing or through HRMaster+ self-service, and attach any documents you wish to rely on.</p>
+  <p>If no response is received by that date, the matter may proceed on the information available. This query is not a finding of wrongdoing; no decision will be made until your explanation has been considered.</p>
+
+  {% elif d.kind == 'hearing' %}
+  <p class="letter-subject">INVITATION TO A {{ 'DISCIPLINARY HEARING' if d.case_kind == 'disciplinary' else 'GRIEVANCE MEETING' }} — {{ d.summary|upper }}</p>
+  <p>You are invited to attend a {{ 'disciplinary hearing' if d.case_kind == 'disciplinary' else 'meeting to discuss the grievance you raised' }} on <strong>{{ d.when_text }}</strong> at <strong>{{ d.location }}</strong>.</p>
+  <p>The panel will be: {{ d.panel|join(', ') }}.</p>
+  {% if d.case_kind == 'disciplinary' %}<p>The purpose of the hearing is to consider the matters set out in the query issued to you and your response, and to give you a full opportunity to state your case before any decision is made.</p>{% endif %}
+  <p>You may be accompanied by a colleague or a representative of your trade union. You may also bring any witnesses or documents you wish to rely on. If you cannot attend at the time stated, please contact the Human Resources office as soon as possible so that another time can be arranged.</p>
+  {% if d.note %}{{ d.note|paragraphs }}{% endif %}
+
+  {% elif d.kind == 'decision' %}
+  <p class="letter-subject">OUTCOME OF {{ 'DISCIPLINARY CASE' if d.case_kind == 'disciplinary' else 'YOUR GRIEVANCE' }} {{ d.case_reference }}</p>
+  <p>{% if d.case_kind == 'disciplinary' %}Following consideration of the matter, including your explanation, {% else %}Following investigation of the grievance you raised, {% endif %}the decision is as follows: <strong>{{ d.outcome_label }}</strong>.</p>
+  <div class="letter-quote">{{ d.reasons|paragraphs }}</div>
+  {% if d.outcome in ('verbal_warning', 'written_warning', 'final_warning') %}<p>This warning takes effect on {{ long(d.effective) }} and will remain on your record until {{ long(d.warning_expires) }}. {% if d.outcome == 'final_warning' %}Any further misconduct during this period may lead to dismissal.{% else %}Any further misconduct during this period may lead to more serious disciplinary action.{% endif %}</p>
+  {% elif d.outcome == 'suspension' %}<p>You are suspended without pay from {{ long(d.effective) }} to {{ long(d.suspension_until) }}, and should resume work on the next working day.</p>
+  {% elif d.outcome == 'demotion' %}<p>This takes effect on {{ long(d.effective) }}. The Human Resources office will confirm your new position and terms in writing.</p>
+  {% elif d.outcome in ('dismissal', 'summary_dismissal') %}<p>Your employment {{ 'ends' if d.outcome == 'summary_dismissal' else 'will end' }} with effect from {{ long(d.effective) }}{% if d.outcome == 'dismissal' %}, subject to the notice provisions of your contract{% endif %}. The Human Resources office will write to you separately about your final entitlements and the return of company property.</p>
+  {% elif d.outcome == 'no_case' %}<p>No further action will be taken and nothing will be placed on your record.</p>{% endif %}
+  {% if d.appeal_deadline %}<p>If you disagree with this decision, you may appeal in writing, stating your grounds, by <strong>{{ long(d.appeal_deadline) }}</strong>. You may appeal through HRMaster+ self-service or in writing to the Human Resources office. Your appeal will be heard by someone who was not involved in this decision.</p>{% endif %}
+
+  {% elif d.kind == 'appeal_decision' %}
+  <p class="letter-subject">OUTCOME OF YOUR APPEAL — {{ d.case_reference }}</p>
+  <p>Your appeal against the decision of <strong>{{ d.original_label|lower }}</strong> has been considered by someone who was not involved in the original decision.</p>
+  <p>The outcome of the appeal is: <strong>{{ d.result_label }}</strong>{% if d.result != 'upheld' %}. The decision now stands as: <strong>{{ d.final_label }}</strong>{% endif %}.</p>
+  <div class="letter-quote">{{ d.reasons|paragraphs }}</div>
+  {% if d.warning_expires %}<p>The warning remains on your record until {{ long(d.warning_expires) }}.</p>{% endif %}
+  <p>This decision concludes the internal procedure.</p>
+  {% endif %}
+
+  <p>Yours faithfully,</p>
+  <div class="letter-sign"><div class="letter-sign-line"></div><strong>{{ d.signatory_name }}</strong><div>{{ d.signatory_title }}</div><div>For: {{ d.org_name }}</div></div>
+  <footer class="letter-foot small muted">Issued through HRMaster+ with reference {{ d.reference }} on case {{ d.case_reference }}. This letter is confidential.</footer>
+</article>
+{% endblock %}

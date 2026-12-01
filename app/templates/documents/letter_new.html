@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% block title %}Generate a letter{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Letters', url_for('documents.letters')), ('Generate', None)]) }}
+<div class="page-header"><div><h1>Generate a letter</h1><p>Choose a template and an employee, fill in anything the template asks for, check the preview, then issue it.</p></div></div>
+{% if not tpls %}<section class="card">{{ empty_state('file-text', 'No templates yet', 'Add the standard templates or write your own first.', url_for('documents.templates'), 'Letter templates') }}</section>
+{% else %}
+<section class="card"><form method="get" class="card-body letter-pick">
+  <div class="field"><label for="template_id">Template</label><select id="template_id" name="template_id" data-autosubmit><option value="">Choose…</option>{% for x in tpls %}<option value="{{ x.id }}" {% if t and t.id == x.id %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="employee_id">Employee</label><select id="employee_id" name="employee_id" data-autosubmit><option value="">Choose…</option>{% for x in emps %}<option value="{{ x.id }}" {% if e and e.id == x.id %}selected{% endif %}>{{ x.full_name }} · {{ x.employee_number }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn btn-secondary" type="submit">Continue</button></noscript>
+</form></section>
+{% if t and e %}
+<div class="grid grid-2 letter-compose">
+<form method="post" class="card" novalidate>
+  {{ post_form.csrf_token }}<input type="hidden" name="template_id" value="{{ t.id }}"><input type="hidden" name="employee_id" value="{{ e.id }}">
+  <div class="card-header"><h2>Details</h2></div>
+  <div class="card-body form">
+    {% if custom_names %}<fieldset class="custom-fields"><legend>Fill in for this letter</legend><div class="form-grid">
+      {% for k in custom_names %}<div class="field"><label for="custom-{{ k }}" class="required">{{ k.replace('_', ' ')|capitalize }}</label><input id="custom-{{ k }}" name="custom-{{ k }}" value="{{ custom.get(k, '') }}" maxlength="500" {% if 'date' in k %}placeholder="e.g. 1 December 2026"{% elif 'salary' in k %}placeholder="e.g. GH₵5,200.00"{% endif %}></div>{% endfor %}
+    </div></fieldset>{% endif %}
+    <div class="field"><label for="subject">Subject</label><input id="subject" name="subject" value="{{ subject }}" maxlength="200"></div>
+    <div class="field"><label for="body">Letter text</label><textarea id="body" name="body" rows="14" class="mono-area">{{ body }}</textarea><span class="hint">Changes here apply to this letter only, not to the template.</span></div>
+    <div class="form-grid"><div class="field"><label for="signatory_name">Signed by</label><input id="signatory_name" name="signatory_name" value="{{ signatory_name }}" maxlength="120"></div>
+      <div class="field"><label for="signatory_title">Title</label><input id="signatory_title" name="signatory_title" value="{{ signatory_title }}" maxlength="120"></div></div>
+    <label class="checkbox"><input type="checkbox" name="share" value="y" {% if share %}checked{% endif %}> Share with {{ e.first_name }} in self-service</label>
+    <label class="checkbox"><input type="checkbox" name="ask_sign" value="y" {% if ask_sign %}checked{% endif %}> Ask {{ e.first_name }} to sign it electronically{% if not e.user %} <span class="small muted">(no login — can't sign online)</span>{% endif %}</label>
+  </div>
+  <div class="card-footer"><button class="btn btn-secondary" type="submit" name="action" value="preview">{{ icon('eye', 'icon-sm') }}Update preview</button>
+    <button class="btn btn-primary" type="submit" name="action" value="issue" data-confirm="The letter gets a reference and is frozen — it can be voided but not edited." data-confirm-title="Issue this letter to {{ e.full_name }}?">{{ icon('send', 'icon-sm') }}Issue letter</button></div>
+</form>
+<section class="card"><div class="card-header"><h2>Preview</h2></div>
+  {% if warnings %}<div class="card-body" style="padding-bottom:0"><div class="alert alert-warning" style="margin:0">{{ icon('triangle-alert') }}<div><strong>Empty in this letter:</strong> {{ warnings|join(', ') }}. Fill them in, or complete the employee record first.</div></div></div>{% endif %}
+  {% if preview is not none %}<div class="card-body"><div class="letter-preview">
+    <p class="small muted">{{ e.full_name }}{% if e.position %}<br>{{ e.position.title }}{% endif %}</p>
+    <p><strong>{{ preview_subject|upper }}</strong></p>
+    {{ preview|paragraphs }}
+    <p class="small muted">— {{ signatory_name }}, {{ signatory_title }}</p>
+  </div></div>{% endif %}
+</section>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

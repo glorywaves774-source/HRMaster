@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "relations/_macros.html" import status_badge, case_badges with context %}
+{% block title %}Employee relations{% endblock %}
+{% macro case_row(c, meta) -%}
+<li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><a href="{{ url_for('relations.case', cid=c.id) }}"><strong>{{ c.employee.full_name }}</strong></a> <span class="mono small muted">{{ c.reference }}</span>
+  <div class="meta">{{ c.kind_label }} · {{ c.category_label }}{% if meta %} · {{ meta }}{% endif %}</div></div>{{ status_badge(c) }}</li>
+{%- endmacro %}
+{% block content %}
+<div class="page-header"><div><h1>Employee relations</h1><p>Confidential disciplinary and grievance cases you have access to.</p></div>
+  {% if current_user.has_permission('relations.manage') %}<div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('relations.new_case', kind='grievance') }}">{{ icon('message-square-warning', 'icon-sm') }}Record a grievance</a>
+    <a class="btn btn-primary" href="{{ url_for('relations.new_case', kind='disciplinary') }}">{{ icon('plus') }}Open a disciplinary case</a></div>{% endif %}</div>
+<div class="alert alert-info">{{ icon('lock') }}<div>Everything here is confidential. Every time you open a case it is recorded in the audit log, and you never see cases that concern you.</div></div>
+<div class="grid grid-4">
+  <a class="card stat-card" href="{{ url_for('relations.cases') }}"><div class="stat-top"><span class="stat-label">Open cases</span><span class="stat-icon">{{ icon('folder-open') }}</span></div><div class="stat-value">{{ o.active|length }}</div><div class="stat-meta">{{ o.active|selectattr('kind', 'equalto', 'disciplinary')|list|length }} disciplinary · {{ o.active|selectattr('kind', 'equalto', 'grievance')|list|length }} grievance</div></a>
+  <a class="card stat-card" href="{{ url_for('relations.cases', status='hearing') }}"><div class="stat-top"><span class="stat-label">Hearings scheduled</span><span class="stat-icon">{{ icon('calendar-days') }}</span></div><div class="stat-value">{{ o.hearings|length }}</div><div class="stat-meta">upcoming or to record</div></a>
+  <a class="card stat-card" href="{{ url_for('relations.cases', status='appeal') }}"><div class="stat-top"><span class="stat-label">Appeals to decide</span><span class="stat-icon">{{ icon('rotate-ccw') }}</span></div><div class="stat-value">{{ o.appeals|length }}</div><div class="stat-meta">awaiting an appeal decision</div></a>
+  {% if current_user.has_permission('relations.manage') %}<a class="card stat-card" href="{{ url_for('relations.warnings') }}">{% else %}<div class="card stat-card">{% endif %}<div class="stat-top"><span class="stat-label">Live warnings</span><span class="stat-icon">{{ icon('triangle-alert') }}</span></div><div class="stat-value">{{ o.warnings|length }}</div><div class="stat-meta">on employees' records</div>{% if current_user.has_permission('relations.manage') %}</a>{% else %}</div>{% endif %}
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-header"><h2>Needs attention</h2></div>
+    {% set attention = o.unassigned + o.overdue_queries + o.closable %}
+    {% if attention %}<ul class="list">
+      {% for c in o.unassigned %}{{ case_row(c, 'No handler assigned') }}{% endfor %}
+      {% for c in o.overdue_queries %}{{ case_row(c, 'Response overdue since ' ~ c.query_due.strftime('%d %b')) }}{% endfor %}
+      {% for c in o.closable %}{{ case_row(c, 'Appeal window passed — ready to close') }}{% endfor %}
+    </ul>{% else %}<div class="card-body small muted">Nothing needs attention right now.</div>{% endif %}</section>
+  <section class="card"><div class="card-header"><h2>Upcoming hearings</h2></div>
+    {% if o.hearings %}<ul class="list">{% for c in o.hearings %}{{ case_row(c, c.hearing_at|localtime('%a %d %b, %H:%M') ~ ' · ' ~ (c.hearing_location or '')) }}{% endfor %}</ul>
+    {% else %}<div class="card-body small muted">No hearings scheduled.</div>{% endif %}</section>
+</div>
+{% if o.suspended %}<section class="card"><div class="card-header"><h2>Suspended pending investigation</h2></div>
+  <ul class="list">{% for c in o.suspended %}{{ case_row(c, ('On full pay' if c.suspension_paid else 'Without pay') ~ ' since ' ~ c.suspended_from.strftime('%d %b %Y')) }}{% endfor %}</ul></section>{% endif %}
+<section class="card"><div class="card-header"><h2>Open cases</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('relations.cases', status='all') }}">All cases</a></div>
+  {% if o.active %}<ul class="list">{% for c in o.active[:10] %}{{ case_row(c, 'Opened ' ~ c.created_at|localtime('%d %b %Y')) }}{% endfor %}</ul>
+  {% else %}{{ empty_state('scale', 'No open cases', 'Disciplinary cases you open and grievances employees raise will appear here.') }}{% endif %}
+</section>
+{% endblock %}

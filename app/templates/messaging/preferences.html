@@ -1,0 +1,84 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, badge, post_button, empty_state with context %}
+{% block title %}Notification settings{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Notification settings</h1>
+  <p>Choose how HRMaster+ tells you about things. In-app notifications appear under the bell; e-mails go to <strong>{{ current_user.email }}</strong>{% if settings.sms_enabled %}; text messages go to <strong>{{ phone or 'no phone number yet' }}</strong>{% endif %}.</p></div></div>
+
+{% if not settings.email_enabled %}<div class="alert alert-warning">{{ icon('mail-x') }}<p>Your organization has turned e-mail notifications off. Only account and security e-mails are sent.</p></div>{% endif %}
+{% if settings.sms_enabled and not phone_ok %}<div class="alert alert-info">{{ icon('smartphone') }}<p>Add a mobile number on <a href="{{ url_for('account.profile') }}">My account</a> to receive text messages.</p></div>{% endif %}
+
+<form method="post" class="card">
+  {{ form.csrf_token }}
+  <div class="table-wrap"><table class="table pref-table">
+    <thead><tr><th scope="col">Topic</th><th scope="col" class="center">In-app</th><th scope="col" class="center">E-mail</th>{% if settings.sms_enabled %}<th scope="col" class="center">SMS</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for key, (label, desc, _, _, locked) in categories.items() %}{% set p = prefs[key] %}
+      <tr>
+        <th scope="row"><span class="pref-label">{{ label }}</span><span class="small muted pref-desc">{{ desc }}</span></th>
+        <td class="center"><input type="checkbox" class="pref-check" name="{{ key }}:in_app" aria-label="{{ label }} in-app" {% if p.in_app %}checked{% endif %} {% if locked %}checked disabled{% endif %}></td>
+        <td class="center"><input type="checkbox" class="pref-check" name="{{ key }}:email" aria-label="{{ label }} by e-mail" {% if p.email %}checked{% endif %} {% if locked %}checked disabled{% endif %}></td>
+        {% if settings.sms_enabled %}<td class="center"><input type="checkbox" class="pref-check" name="{{ key }}:sms" aria-label="{{ label }} by SMS" {% if p.sms %}checked{% endif %} {% if not phone_ok %}disabled{% endif %}></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="card-footer"><span class="small muted grow">Employee-relations e-mails never contain details, and pay amounts are never e-mailed.</span><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}Save preferences</button></div>
+</form>
+
+<div class="grid grid-2 app-cards">
+<section class="card" id="push" data-push-box data-state="loading">
+  <div class="card-header"><div><h2>Push notifications on this device</h2><p class="small muted">Alerts on your phone or computer even when HRMaster+ isn't open. They follow your in-app choices above and never show confidential details.</p></div></div>
+  <div class="card-body">
+    {% if push_enabled %}
+    <p class="small" data-push-status>Checking this device…</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary btn-sm push-on" data-push-action="enable">{{ icon('bell-ring', 'icon-sm') }}Turn on</button>
+      <button type="button" class="btn btn-secondary btn-sm push-off" data-push-action="disable">{{ icon('bell-off', 'icon-sm') }}Turn off</button>
+      <button type="button" class="btn btn-ghost btn-sm push-off" data-push-action="test">{{ icon('send', 'icon-sm') }}Send a test</button>
+    </div>
+    {% if push_devices %}
+    <ul class="list device-list">{% for d in push_devices %}
+      <li class="list-item"><span class="stat-icon">{{ icon('smartphone') }}</span><div class="grow"><strong>{{ d.device_label or 'Device' }}</strong><div class="small muted">Added {{ d.created_at.strftime('%d %b %Y') }}{% if d.last_success_at %} · last alert {{ d.last_success_at.strftime('%d %b %H:%M') }}{% endif %}</div></div>
+        {{ post_button(url_for('pwa.remove_device', sid=d.id), 'Remove', 'x', 'btn-ghost btn-sm', aria_label='Stop push notifications on ' ~ (d.device_label or 'this device')) }}</li>
+    {% endfor %}</ul>
+    {% endif %}
+    {% else %}<p class="small muted">Push notifications are not set up on this server yet.</p>{% endif %}
+  </div>
+</section>
+<section class="card" id="install">
+  <div class="card-header"><div><h2>Install HRMaster+ on your phone</h2><p class="small muted">Opens like an app, works on a poor connection, and lets you clock in even offline.</p></div></div>
+  <div class="card-body small stack-sm">
+    <button type="button" class="btn btn-primary btn-sm" data-install-app hidden>{{ icon('download', 'icon-sm') }}Install app</button>
+    <p><strong>Android (Chrome):</strong> open the browser menu ⋮ → <em>Install app</em> or <em>Add to Home screen</em>.</p>
+    <p><strong>iPhone (Safari):</strong> tap Share → <em>Add to Home Screen</em>. Push notifications on iPhone need iOS 16.4 or later and work from the installed app.</p>
+  </div>
+</section>
+</div>
+
+{% if can_delegate %}
+<section class="card" id="delegation">
+  <div class="card-header"><div><h2>Away? Delegate your approvals</h2><p class="small muted">A colleague can decide on leave and training requests waiting for you as line manager, between two dates. Decisions record that they acted on your behalf.</p></div></div>
+  <form method="post" action="{{ url_for('messaging.create_delegation') }}" class="card-body delegation-form" novalidate>
+    {{ dform.csrf_token }}
+    {% if dform.delegate_id.choices %}
+    {{ field(dform.delegate_id) }}{{ field(dform.start_date, value=today.isoformat()) }}{{ field(dform.end_date) }}{{ field(dform.note, placeholder='e.g. Annual leave') }}
+    <div class="delegation-go"><button class="btn btn-primary" type="submit">{{ icon('user-check', 'icon-sm') }}Delegate</button></div>
+    {% else %}<p class="muted small">No colleague can approve requests yet.</p>{% endif %}
+  </form>
+  {% if delegations %}
+  <ul class="list">
+    {% for d in delegations %}
+    <li class="list-item">
+      <span class="stat-icon">{{ icon('user-check') }}</span>
+      <div class="grow">{% if d.user_id == current_user.id %}<strong>{{ d.delegate.full_name }}</strong> approves for you{% else %}You approve for <strong>{{ d.user.full_name }}</strong>{% endif %}
+        <div class="small muted">{{ d.start_date.strftime('%d %b %Y') }} – {{ d.end_date.strftime('%d %b %Y') }}{% if d.note %} · {{ d.note }}{% endif %}</div></div>
+      {% if d.cancelled_at %}{{ badge('Cancelled', 'neutral') }}{% elif d.end_date < today %}{{ badge('Ended', 'neutral') }}{% elif d.start_date > today %}{{ badge('Scheduled', 'info') }}{% else %}{{ badge('Active', 'success') }}{% endif %}
+      {% if d.user_id == current_user.id and not d.cancelled_at and d.end_date >= today %}{{ post_button(url_for('messaging.cancel_delegation', did=d.id), 'Cancel', 'x', 'btn-ghost btn-sm', confirm='Cancel this delegation now?', confirm_title='Cancel delegation', confirm_ok='Cancel delegation') }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

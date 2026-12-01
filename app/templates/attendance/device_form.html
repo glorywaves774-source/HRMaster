@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, breadcrumbs with context %}
+{% block title %}Register device{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Time clocks', url_for('attendance.devices')), ('Register device', None)]) }}
+<div class="page-header"><div><h1>Register a time clock</h1><p>Devices use different protocols. Choose how this one will send punches to HRMaster+.</p></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.name, placeholder="e.g. Main gate fingerprint") }}
+    {{ field(form.vendor) }}
+    <div class="form-grid">{{ field(form.serial_number, hint="Shown in the device's System Info menu. Required for ADMS push.") }}{{ field(form.location) }}</div>
+    {{ field(form.allowed_ips, hint="Comma-separated public IPs your device connects from. Strongly recommended for ADMS push, which identifies devices only by serial number.") }}
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('attendance.devices') }}">Cancel</a><button class="btn btn-primary" type="submit">Register device</button></div>
+</form>
+{% endblock %}

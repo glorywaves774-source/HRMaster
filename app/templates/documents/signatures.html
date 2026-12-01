@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "documents/_macros.html" import sig_badge with context %}
+{% block title %}Signatures{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Signatures', None)]) }}
+<div class="page-header"><div><h1>Signature requests</h1><p>Letters and documents sent to employees to sign electronically.</p></div></div>
+<nav class="tabs" aria-label="Filter">{% for k, l in [('pending', 'Awaiting signature'), ('signed', 'Signed'), ('declined', 'Declined'), ('expired', 'Expired'), ('cancelled', 'Cancelled'), ('all', 'All')] %}<a class="tab" href="{{ url_for('documents.signatures', status=k) }}" {% if status == k %}aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav>
+<section class="card">
+  {% if rows %}<div class="table-wrap"><table class="table table-stack"><thead><tr><th>Document</th><th>Employee</th><th>Sent</th><th>Status</th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td data-label="Document"><a href="{{ url_for('documents.signature', sid=r.id) }}"><strong>{{ r.title }}</strong></a><div class="meta">{{ 'Letter ' ~ r.letter.reference if r.letter else 'Employee document' }}</div></td>
+    <td data-label="Employee">{{ r.employee.full_name }}</td>
+    <td data-label="Sent">{{ r.requested_at|localtime('%d %b %Y') }}<div class="meta">{{ 'opened' if r.viewed_at else 'not opened' }}</div></td>
+    <td data-label="Status">{{ sig_badge(r) }}<div class="meta">{% if r.signed_at %}{{ r.signed_at|localtime('%d %b %Y') }}{% elif r.effective_status == 'pending' %}until {{ r.expires_on.strftime('%d %b %Y') }}{% endif %}</div></td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('pen-line', 'Nothing here', 'Ask for a signature from a generated letter, or from a document on an employee record.') }}{% endif %}
+</section>
+{% endblock %}

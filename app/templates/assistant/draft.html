@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, post_button with context %}
+{% from "assistant/_usage.html" import usage_meter %}
+{% block title %}Draft with AI{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Draft with AI</h1><p>Describe what you need; get a first draft to review, edit and use. Nothing is sent or published automatically.</p></div>
+  <div class="page-actions">{{ usage_meter(used, allowance, generates) }}</div></div>
+{% if not generates %}<div class="alert alert-info">{{ icon('info') }}<div>Drafting needs an AI provider, and none is configured for this installation. Ask your platform administrator to set <code>ANTHROPIC_API_KEY</code>.</div></div>{% endif %}
+<div class="grid grid-main-aside">
+<div>
+<form method="post" class="card" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    <div class="form-grid">{{ field(form.kind) }}{{ field(form.tone) }}</div>
+    {{ field(form.brief, rows=6, placeholder="e.g. Announce that the office closes at 1 pm on 24 December for the end-of-year party at the Labadi Beach Hotel. Staff on shift should agree cover with their supervisor.", hint="Give the facts. The draft won't invent dates, amounts or names — it uses [PLACEHOLDERS] instead.") }}
+  </div>
+  <div class="card-footer"><span class="small muted">Don't include personal details like Ghana Card or salary figures.</span><button class="btn btn-primary" type="submit" {% if not generates %}disabled{% endif %}>{{ icon('sparkles', 'icon-sm') }}Draft it</button></div>
+</form>
+{% if result %}
+<section class="card" id="result"><div class="card-header"><h2>Draft</h2><div class="flex gap-2">{{ badge('AI draft — review before use', 'info', False) }}</div></div>
+  {% for w in warnings %}<div class="card-body" style="padding-bottom:0"><div class="alert alert-warning" style="margin:0">{{ icon('triangle-alert') }}<div>{{ w }}</div></div></div>{% endfor %}
+  <div class="card-body"><textarea id="draft-text" class="mono-area" rows="16" aria-label="Draft text">{{ result.content }}</textarea></div>
+  <div class="card-footer" style="justify-content:flex-start;flex-wrap:wrap">
+    <button class="btn btn-secondary btn-sm" type="button" data-copy="#draft-text">{{ icon('copy', 'icon-sm') }}Copy</button>
+    {% set k = result.citations.kind if result.citations else '' %}
+    {% if k == 'announcement' and current_user.has_permission('announcements.manage') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('announcements.new') }}">{{ icon('megaphone', 'icon-sm') }}New announcement</a>{% endif %}
+    {% if k == 'letter_template' and current_user.has_permission('documents.manage') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('documents.new_template') }}">{{ icon('file-plus', 'icon-sm') }}New letter template</a>{% endif %}
+    {% if k == 'job_advert' and current_user.has_permission('recruitment.manage') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('recruitment.new_vacancy') }}">{{ icon('briefcase', 'icon-sm') }}New vacancy</a>{% endif %}
+    <span class="small muted">Copy the text, then paste it into the form.</span>
+  </div>
+</section>
+{% endif %}
+</div>
+<aside class="card"><div class="card-header"><h3>Recent drafts</h3></div>
+  {% if history %}<ul class="list">{% for h in history %}<li class="list-item" style="justify-content:space-between;gap:var(--space-2)"><a class="ai-history-link" href="{{ url_for('assistant.draft', c=h.id) }}#result">{{ h.title }}</a>
+    {{ post_button(url_for('assistant.delete', cid=h.id), '', 'trash-2', 'btn-ghost btn-sm', confirm='This draft will be deleted.', confirm_title='Delete it?', confirm_ok='Delete', aria_label='Delete ' ~ h.title) }}</li>{% endfor %}</ul>
+  {% else %}<div class="card-body small muted">Drafts you create are kept here for a while.</div>{% endif %}
+</aside>
+</div>
+{% endblock %}

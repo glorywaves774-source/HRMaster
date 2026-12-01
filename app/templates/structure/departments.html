@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Departments{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Departments', None)]) }}
+<div class="page-header">
+  <div><h1>Departments</h1><p>Units of {{ current_user.organization.name }}, their heads and current staff.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('structure.org_chart') }}">{{ icon('network') }}Organization chart</a>
+  {% if current_user.has_permission('structure.manage') %}<a class="btn btn-primary" href="{{ url_for('structure.new_department') }}">{{ icon('plus') }}New department</a>{% endif %}</div>
+</div>
+<nav class="tabs"><a href="{{ url_for('structure.departments') }}" {% if status == 'active' %}aria-current="page"{% endif %}>Active</a><a href="{{ url_for('structure.departments', status='closed') }}" {% if status == 'closed' %}aria-current="page"{% endif %}>Closed</a></nav>
+<section class="card">
+  {% if departments %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Department</th><th>Code</th><th>Parent</th><th>Head</th><th class="num">Staff</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{% for d in departments %}
+      <tr>
+        <td class="cell-primary"><a href="{{ url_for('structure.department', dept_id=d.id) }}"><strong>{{ d.name }}</strong></a>{% if d.description %}<div class="small muted">{{ d.description }}</div>{% endif %}</td>
+        <td data-label="Code" class="mono small">{{ d.code or '—' }}</td>
+        <td data-label="Parent" class="small">{{ d.parent.name if d.parent else '—' }}</td>
+        <td data-label="Head">{% if d.head %}<a href="{{ url_for('employees.show', employee_id=d.head.id) }}">{{ d.head.full_name }}</a>{% else %}<span class="muted">Not assigned</span>{% endif %}</td>
+        <td data-label="Staff" class="num">{{ counts.get(d.id, 0) }}</td>
+        <td class="actions">{% if current_user.has_permission('structure.manage') %}
+          {% if d.status == 'active' %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('structure.edit_department', dept_id=d.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+            {{ post_button(url_for('structure.close_department', dept_id=d.id), 'Close', 'ban', 'btn-ghost btn-sm', confirm=d.name ~ ' will be closed. Its history is kept and it can be reopened.', confirm_title='Close department?') }}
+          {% else %}{{ post_button(url_for('structure.reopen_department', dept_id=d.id), 'Reopen', 'rotate-ccw', 'btn-secondary btn-sm') }}{% endif %}
+        {% endif %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  {% if unassigned and status == 'active' %}<p class="small muted" style="padding:var(--space-3) var(--space-5)">{{ unassigned }} current employee(s) have no department. <a href="{{ url_for('employees.index', department='none') }}">View them</a></p>{% endif %}
+  {% elif status == 'active' %}
+    {{ empty_state('building-2', 'No departments yet', 'Create departments such as Administration, Finance or Academics, then assign employees to them.', url_for('structure.new_department') if current_user.has_permission('structure.manage') else None, 'New department') }}
+  {% else %}{{ empty_state('building-2', 'No closed departments', 'Departments you close will be listed here.') }}{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon, badge, field with context %}
+{% block page_title %}{{ v.title }}{% endblock %}
+{% block content %}
+<a class="small" href="{{ url_for('careers.index', org_slug=org.slug) }}">{{ icon('arrow-left', 'icon-sm') }} All jobs</a>
+<div class="job-layout">
+  <article class="job-body">
+    <h1>{{ v.title }}</h1>
+    <ul class="job-facts">
+      {% if v.department %}<li>{{ icon('building-2', 'icon-sm') }}{{ v.department.name }}</li>{% endif %}
+      <li>{{ icon('map-pin', 'icon-sm') }}{{ v.location or 'Location to be confirmed' }}</li>
+      <li>{{ icon('briefcase', 'icon-sm') }}{{ v.employment_type|replace('_', ' ')|capitalize }}</li>
+      {% if v.show_salary and (v.salary_min or v.salary_max) %}<li>{{ icon('banknote', 'icon-sm') }}{{ org.currency }} {% if v.salary_min %}{{ money(v.salary_min) }}{% endif %}{% if v.salary_min and v.salary_max %} – {% endif %}{% if v.salary_max %}{{ money(v.salary_max) }}{% endif %} a month</li>{% endif %}
+      {% if v.closing_date %}<li>{{ icon('calendar-days', 'icon-sm') }}Closes {{ v.closing_date.strftime('%d %B %Y') }}</li>{% endif %}
+    </ul>
+    <h2>About the role</h2>
+    <div class="prose">{{ v.description|paragraphs }}</div>
+    {% if v.requirements %}<h2>What we're looking for</h2><div class="prose">{{ v.requirements|paragraphs }}</div>{% endif %}
+  </article>
+  <aside class="job-apply">
+    {% if open_now %}
+    <form method="post" enctype="multipart/form-data" class="card form" novalidate id="apply">
+      <div class="card-header"><h2>Apply for this job</h2></div>
+      <div class="card-body form">
+        {{ form.csrf_token }}
+        <div class="form-grid">{{ field(form.first_name, autocomplete="given-name") }}{{ field(form.last_name, autocomplete="family-name") }}</div>
+        {{ field(form.email, type="email", autocomplete="email") }}
+        {{ field(form.phone, type="tel", autocomplete="tel") }}
+        {{ field(form.location, placeholder="e.g. Accra") }}
+        {{ field(form.cv, hint="PDF or Word (.docx), up to 10 MB.", accept=".pdf,.docx", required=True) }}
+        {{ field(form.cover_letter, rows=4) }}
+        <div class="form-grid">{{ field(form.expected_salary) }}{{ field(form.notice_period, placeholder="e.g. 1 month") }}</div>
+        {{ field(form.source) }}
+        <div class="hp-field" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <label class="checkbox {% if form.consent.errors %}has-error{% endif %}">{{ form.consent() }} <span>I agree that {{ org.name }} may use my information to assess this application and keep it for up to 12 months for similar roles.</span></label>
+        {% for e in form.consent.errors %}<span class="error" role="alert">{{ e }}</span>{% endfor %}
+        <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('send', 'icon-sm') }}Submit application</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="card"><div class="card-body"><h2>Applications closed</h2><p class="muted">This vacancy is no longer accepting applications.</p><a class="btn btn-secondary" href="{{ url_for('careers.index', org_slug=org.slug) }}">See open jobs</a></div></div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

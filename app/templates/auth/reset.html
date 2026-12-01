@@ -1,0 +1,14 @@
+{% extends "layouts/auth.html" %}
+{% from "components/macros.html" import password_field, icon with context %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<h1>Choose a new password</h1>
+<p class="lead">For {{ user.email }}.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ icon('circle-alert') }}<p>{{ error }}</p></div>{% endif %}
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ password_field(form.password, hint="At least 10 characters, with letters and numbers.", autocomplete="new-password") }}
+  {{ password_field(form.confirm, autocomplete="new-password") }}
+  <button type="submit" class="btn btn-primary btn-lg btn-block">Save new password</button>
+</form>
+{% endblock %}

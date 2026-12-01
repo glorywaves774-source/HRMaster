@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, breadcrumbs with context %}
+{% block title %}{{ 'Edit endpoint' if ep else 'Add webhook endpoint' }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Integrations', url_for('integrations.index'))] + ([(ep.url|truncate(40, True), url_for('integrations.webhook', wid=ep.id))] if ep else []) + [('Edit' if ep else 'Add endpoint', None)]) }}
+<div class="page-header"><div><h1>{{ 'Edit endpoint' if ep else 'Add webhook endpoint' }}</h1><p>HRMaster+ will POST a JSON message to this address for each event you choose. Messages are signed so your system can check they came from us.</p></div></div>
+<form method="post" class="card" style="max-width:820px" novalidate>
+  {{ form.csrf_token }}
+  <div class="card-body form">
+    {{ field(form.url, hint='Must start with https:// and be reachable from the internet.', placeholder='https://erp.example.com.gh/hooks/hrmaster', inputmode='url') }}
+    {{ field(form.description, placeholder='ERP staff sync') }}
+    <fieldset class="field {% if form.events.errors %}has-error{% endif %}">
+      <legend class="required">Events to send</legend>
+      <div class="scope-grid">{% for value, _l in form.events.choices %}
+        <label class="scope-option"><input type="checkbox" name="events" value="{{ value }}" {% if value in (form.events.data or []) %}checked{% endif %}>
+          <span><strong class="mono">{{ value }}</strong><span class="small muted d-block">{{ events[value] }}</span></span></label>{% endfor %}</div>
+      {% for e in form.events.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </fieldset>
+    {% if ep %}<label class="checkbox">{{ form.active() }} Active — send events to this endpoint</label>
+      {% if ep.disabled_reason %}<p class="small muted settings-note">{{ ep.disabled_reason }}</p>{% endif %}{% endif %}
+    <p class="small muted mb-0">Messages contain names, numbers, statuses and dates only — never Ghana Card, SSNIT, TIN, bank or salary details. Use the API with a key for those.</p>
+  </div>
+  <div class="card-footer"><a class="btn btn-ghost" href="{{ url_for('integrations.webhook', wid=ep.id) if ep else url_for('integrations.index') }}">Cancel</a><button class="btn btn-primary" type="submit">{{ icon('check', 'icon-sm') }}{{ 'Save' if ep else 'Add endpoint' }}</button></div>
+</form>
+{% endblock %}

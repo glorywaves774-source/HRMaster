@@ -1,0 +1,4 @@
+{% from "components/macros.html" import badge with context %}
+{% macro state_badge(state) -%}
+{% set s = att_state.get(state, (state|capitalize, 'neutral')) %}{{ badge(s[0], s[1]) }}
+{%- endmacro %}

@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, empty_state, breadcrumbs with context %}
+{% from "leave/_macros.html" import type_dot with context %}
+{% block title %}Leave balances {{ year }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Leave overview', url_for('leave.overview')), ('Balances', None)]) }}
+<div class="page-header">
+  <div><h1>Leave balances {{ year }}</h1><p>Available days per employee: entitlement + adjustments − taken − pending. Click a name to adjust.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('leave.balances', year=year - 1, q=q) }}">{{ icon('chevron-left', 'icon-sm') }}{{ year - 1 }}</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('leave.balances', year=year + 1, q=q) }}">{{ year + 1 }}{{ icon('chevron-right', 'icon-sm') }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('leave.balances', year=year, q=q, format='csv') }}">{{ icon('download') }}Export CSV</a>
+  </div>
+</div>
+<div class="grid grid-main-aside">
+  <section class="card">
+    <form class="table-toolbar" method="get"><input type="hidden" name="year" value="{{ year }}">
+      <div class="search">{{ icon('search', 'icon-sm') }}<input type="search" name="q" value="{{ q }}" placeholder="Search employees" aria-label="Search"></div></form>
+    {% if emps and types %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Employee</th>{% for t in types %}<th class="num">{{ type_dot(t) }} {{ t.name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for e in emps %}<tr>
+        <td class="cell-primary"><a href="{{ url_for('leave.employee_balance', employee_id=e.id, year=year) }}"><strong>{{ e.full_name }}</strong></a><div class="small muted">{{ e.employee_number }}</div></td>
+        {% for t in types %}{% set b = grid.get((e.id, t.id)) %}
+        <td data-label="{{ t.name }}" class="num">{% if b %}<strong {% if b.available < 0 %}style="color:var(--danger)"{% endif %}>{{ d1(b.available) }}</strong><div class="small muted">{{ d1(b.taken) }} taken{% if b.pending %} · {{ d1(b.pending) }} pending{% endif %}</div>{% else %}<span class="muted">n/a</span>{% endif %}</td>
+        {% endfor %}
+      </tr>{% endfor %}</tbody></table></div>
+    {% elif not types %}{{ empty_state('settings', 'No leave types with yearly balances', 'Set up leave policies first.', url_for('leave.types'), 'Leave policies') }}
+    {% else %}{{ empty_state('users', 'No employees found', 'Try another search.') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><div><h3>Year-end carry-over</h3><p>Moves unused days into the next year, capped by each leave type's carry-over limit. Safe to run more than once.</p></div></div>
+      <form method="post" action="{{ url_for('leave.carry_over') }}" class="card-body form" data-confirm="Unused leave will be carried into the following year for every current employee." data-confirm-title="Run carry-over?" data-confirm-ok="Carry over">
+        {{ carry_form.csrf_token }}
+        {{ field(carry_form.year, inputmode="numeric") }}
+        <div><button class="btn btn-secondary" type="submit">Carry over</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

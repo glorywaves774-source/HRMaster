@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import field, icon, breadcrumbs with context %}
+{% block title %}Invite user{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Users & roles', url_for('team.index')), ('Invite user', None)]) }}
+<div class="page-header"><div><h1>Invite a user</h1><p>They will get a secure link to create their password and join {{ current_user.organization.name }}.</p></div></div>
+<div class="grid grid-main-aside">
+  <form method="post" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-body form">
+      {{ field(form.full_name, placeholder="Kwame Boateng") }}
+      {{ field(form.email, placeholder="kwame@organization.com", autocomplete="off") }}
+      {{ field(form.role, hint="You can only assign roles at or below your own level.") }}
+    </div>
+    <div class="card-footer">
+      <a class="btn btn-ghost" href="{{ url_for('team.index') }}">Cancel</a>
+      <button type="submit" class="btn btn-primary">{{ icon('mail', 'icon-sm') }}Create invitation</button>
+    </div>
+  </form>
+  <aside class="card">
+    <div class="card-header"><h3>What each role can do</h3></div>
+    <ul class="list">
+      {% for r in roles %}
+      <li class="list-item"><span class="list-icon">{{ icon('shield-check', 'icon-sm') }}</span><div><strong>{{ r.name }}</strong><div class="meta">{{ r.description }}</div></div></li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+{% endblock %}

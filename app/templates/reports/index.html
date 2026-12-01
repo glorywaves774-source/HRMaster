@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state, badge with context %}
+{% block title %}Reports & analytics{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Reports & analytics</h1>
+  <p>{% if scope.everything %}Organization-wide figures from live HR data.{% else %}Figures for the departments you head, including their sub-departments.{% endif %} Every report can be filtered, exported to Excel, CSV or PDF, and scheduled.</p></div>
+  <div class="page-actions">
+    {% set unread = reports_delivered_unread() %}
+    <a class="btn btn-secondary" href="{{ url_for('reports.delivered') }}">{{ icon('inbox', 'icon-sm') }}Delivered to me{% if unread %} <span class="nav-count">{{ unread }}</span>{% endif %}</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.schedules') }}">{{ icon('calendar-clock', 'icon-sm') }}Scheduled reports{% if schedules %} ({{ schedules|length }}){% endif %}</a>
+  </div></div>
+
+{% if scope.empty %}
+<section class="card">{{ empty_state('building-2', 'No departments to report on', 'Analytics for department heads cover the departments they head. Ask HR to set you as head of your department, or to give you organization-wide reporting access.') }}</section>
+{% else %}
+<div class="kpi-grid">
+  <a class="card stat-card kpi" href="{{ url_for('reports.view', key='headcount') }}"><span class="stat-label">Headcount today</span><div class="stat-value">{{ report_fmt(ov.headcount) }}</div><div class="stat-meta">Current employees in scope</div></a>
+  <a class="card stat-card kpi" href="{{ url_for('reports.view', key='hires') }}"><span class="stat-label">Joiners</span><div class="stat-value">{{ report_fmt(ov.joiners) }}</div><div class="stat-meta">Last 12 whole months</div></a>
+  <a class="card stat-card kpi" href="{{ url_for('reports.view', key='turnover') }}"><span class="stat-label">Leavers</span><div class="stat-value">{{ report_fmt(ov.leavers) }}</div><div class="stat-meta">Last 12 whole months</div></a>
+  <a class="card stat-card kpi" href="{{ url_for('reports.view', key='turnover') }}"><span class="stat-label">Turnover rate</span><div class="stat-value">{{ report_fmt(ov.turnover, 'pct') }}</div><div class="stat-meta">Leavers ÷ average headcount</div></a>
+</div>
+{% for group, items in catalogue if items %}
+<h2 class="section-title">{{ group }}</h2>
+<div class="report-cards">
+  {% for rd in items %}
+  <a class="card report-card" href="{{ url_for('reports.view', key=rd.key) }}">
+    <span class="stat-icon">{{ icon(rd.icon) }}</span>
+    <span class="report-card-text"><strong>{{ rd.title }}</strong><span class="small muted">{{ rd.description }}</span></span>
+    {{ icon('chevron-right', 'icon-sm report-card-go') }}
+  </a>
+  {% endfor %}
+  {% if group == 'Pay' and not items %}{% endif %}
+</div>
+{% endfor %}
+<h2 class="section-title">Restricted</h2>
+<div class="report-cards">
+  {% if relations_report %}
+  <a class="card report-card" href="{{ relations_report }}"><span class="stat-icon">{{ icon('scale') }}</span><span class="report-card-text"><strong>Employee relations</strong><span class="small muted">Kept out of analytics because cases are confidential. Opens the relations report, limited to cases you may see.</span></span>{{ icon('lock', 'icon-sm report-card-go') }}</a>
+  {% endif %}
+  {% if not current_user.has_permission('reports.payroll') %}
+  <div class="card report-card is-locked"><span class="stat-icon">{{ icon('banknote') }}</span><span class="report-card-text"><strong>Payroll cost</strong><span class="small muted">Needs the “View payroll and statutory reports” permission (finance, auditors and administrators).</span></span>{{ icon('lock', 'icon-sm report-card-go') }}</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

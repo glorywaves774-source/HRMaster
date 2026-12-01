@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Employee pay{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), ('Employee pay', None)]) }}
+<div class="page-header">
+  <div><h1>Employee pay</h1><p>Basic salary, recurring allowances and deductions, tax status and payment details for current staff.</p></div>
+  <form method="get" role="search" class="page-actions"><input type="search" name="q" value="{{ q }}" placeholder="Search staff" aria-label="Search staff"></form>
+</div>
+<section class="card">
+  {% if employees %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th class="num">Basic salary</th><th>Recurring items</th><th>Tax</th><th>Paid by</th><th class="actions"></th></tr></thead>
+    <tbody>{% for e in employees %}{% set its = items.get(e.id, []) %}<tr>
+      <td class="cell-primary"><div class="flex items-center gap-3">{{ emp_avatar(e, 'avatar-sm') }}<div><a href="{{ url_for('payroll.pay_setup', employee_id=e.id) }}"><strong>{{ e.full_name }}</strong></a><div class="small muted">{{ e.employee_number }}{% if e.position %} · {{ e.position.title }}{% endif %}</div></div></div></td>
+      <td data-label="Basic salary" class="num">{% if e.basic_salary %}{{ money(e.basic_salary) }}{% else %}{{ badge('Missing', 'danger', False) }}{% endif %}</td>
+      <td data-label="Recurring items" class="small">{% if its %}{{ its|map(attribute='component.name')|join(', ') }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td data-label="Tax" class="small">{{ 'Resident' if e.tax_resident else 'Non-resident' }}{% if e.employment_type == 'casual' %} · casual{% endif %}{% if e.ssnit_exempt %} · SSNIT exempt{% endif %}</td>
+      <td data-label="Paid by" class="small">{% if e.payment_method == 'bank' %}{% if e.bank_account_number %}{{ e.bank_name or 'Bank' }}{% else %}{{ badge('No account', 'warning', False) }}{% endif %}{% elif e.payment_method == 'mobile_money' %}{% if e.mobile_money_number %}Mobile money{% else %}{{ badge('No number', 'warning', False) }}{% endif %}{% else %}Cash{% endif %}</td>
+      <td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('payroll.pay_setup', employee_id=e.id) }}">{{ icon('pencil', 'icon-sm') }}Set up</a></td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('users', 'No current employees', 'Add employees first.') }}{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, avatar, empty_state, status_badge with context %}
+{% from "employees/_macros.html" import emp_status, emp_avatar with context %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Search</h1><p>{% if q %}Results for “{{ q }}”{% else %}Search employees and user accounts in your workspace.{% endif %}</p></div></div>
+{% if employees %}
+<section class="card">
+  <div class="card-header"><h2>Employees</h2></div>
+  <ul class="list">{% for e in employees %}
+    <li class="list-item">{{ emp_avatar(e) }}<div style="flex:1"><a href="{{ url_for('employees.show', employee_id=e.id) }}"><strong>{{ e.full_name }}</strong></a><div class="meta">{{ e.employee_number }} · {{ e.position.title if e.position else '' }}{% if e.department %} · {{ e.department.name }}{% endif %}</div></div>{{ emp_status(e) }}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+{% if users %}
+<section class="card">
+  <div class="card-header"><h2>User accounts</h2></div>
+  <ul class="list">{% for u in users %}
+    <li class="list-item">{{ avatar(u) }}<div style="flex:1"><div><strong>{{ u.full_name }}</strong></div><div class="meta">{{ u.email }} · {{ u.role.name }}</div></div>{{ status_badge('active' if u.active else 'inactive') }}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+{% if not employees and not users %}
+<section class="card">
+  {% if q %}{{ empty_state('search', 'No matches', 'Try a name, employee number or email address.') }}
+  {% else %}{{ empty_state('search', 'Start typing to search', 'Use the search box at the top of any page. Press ⌘K or Ctrl-K to jump to it.') }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

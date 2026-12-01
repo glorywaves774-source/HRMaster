@@ -1,0 +1,14 @@
+{% from "components/macros.html" import badge, icon with context %}
+{% macro run_status(r) -%}
+{{ badge(run_labels[r.status] if not (r.status == 'draft' and r.is_calculated and not r.needs_recalc) else 'Calculated', run_tones[r.status] if not (r.status == 'draft' and r.is_calculated and not r.needs_recalc) else 'info') }}
+{%- endmacro %}
+{% macro amt(x, cur=None) -%}<span class="num">{% if cur %}<span class="cur">{{ cur }}</span> {% endif %}{{ money(x) }}</span>{%- endmacro %}
+{% macro run_steps(r) -%}
+{% set done = 1 + (1 if r.is_calculated and not r.needs_recalc or r.status != 'draft' else 0) + (1 if r.status in ('submitted', 'approved', 'reversed') else 0) + (1 if r.status in ('approved', 'reversed') else 0) %}
+<ol class="run-steps" aria-label="Payroll progress">
+  {% for label in ['Inputs', 'Calculated', 'Submitted', 'Approved'] %}
+  <li class="{% if loop.index0 < done %}is-done{% endif %}{% if loop.index0 == done %} is-current{% endif %}{% if r.status == 'reversed' and loop.last %} is-reversed{% endif %}"{% if loop.index0 == done %} aria-current="step"{% endif %}>
+    <span class="run-step-dot">{% if r.status == 'reversed' and loop.last %}{{ icon('rotate-ccw', 'icon-sm') }}{% elif loop.index0 < done %}{{ icon('check', 'icon-sm') }}{% else %}{{ loop.index }}{% endif %}</span><span>{{ 'Reversed' if r.status == 'reversed' and loop.last else label }}</span>
+  </li>{% endfor %}
+</ol>
+{%- endmacro %}

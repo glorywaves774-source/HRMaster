@@ -1,0 +1,119 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% from "payroll/_macros.html" import run_status, amt, run_steps with context %}
+{% block title %}Payroll {{ run.label }}{% endblock %}
+{% block content %}
+{% set cur = current_user.organization.currency %}
+{% set can_process = current_user.has_permission('payroll.process') %}
+{{ breadcrumbs([('Payroll', url_for('payroll.index')), (run.label, None)]) }}
+<div class="page-header">
+  <div><h1>Payroll · {{ run.label }}</h1>
+    <p>{{ run.period_start.strftime('%d %b') }} – {{ run.period_end.strftime('%d %b %Y') }} · pay date {{ run.pay_date.strftime('%a %d %b %Y') }}{% if run.rule_set_code %} · rules <a class="mono" href="{{ url_for('payroll.rules') }}">{{ run.rule_set_code }}</a>{% endif %}</p></div>
+  <div class="page-actions">{{ run_status(run) }}</div>
+</div>
+{{ run_steps(run) }}
+
+{% if run.status == 'draft' and run.return_note %}<div class="alert alert-warning">{{ icon('triangle-alert') }}<p><strong>Returned by the approver:</strong> {{ run.return_note }}</p></div>{% endif %}
+{% if run.status == 'reversed' %}<div class="alert alert-danger">{{ icon('rotate-ccw') }}<p><strong>Reversed</strong> by {{ run.reversed_by.full_name if run.reversed_by else '—' }} on {{ run.reversed_at|dt }}: {{ run.reverse_reason }}. Payslips are withdrawn from employees.</p></div>{% endif %}
+{% if run.status == 'draft' and run.is_calculated and run.needs_recalc %}<div class="alert alert-warning">{{ icon('triangle-alert') }}<p>Inputs or pay settings changed after the last calculation. <strong>Recalculate</strong> before submitting.</p></div>{% endif %}
+
+{# ---- actions ---- #}
+<section class="card">
+  <div class="card-body run-actions">
+    {% if run.status == 'draft' and can_process %}
+      <a class="btn btn-secondary" href="{{ url_for('payroll.inputs', run_id=run.id) }}">{{ icon('pencil', 'icon-sm') }}One-off inputs <span class="badge badge-neutral">{{ run.inputs|length }}</span></a>
+      {{ post_button(url_for('payroll.import_overtime', run_id=run.id), 'Import overtime from attendance', 'clock', 'btn-secondary', confirm='Overtime recorded in attendance this month will be priced at your overtime rate and added as inputs, replacing any earlier import.', confirm_title='Import overtime?') }}
+      {{ post_button(url_for('payroll.calculate', run_id=run.id), 'Recalculate' if run.is_calculated else 'Calculate payroll', 'play', 'btn-primary' if (not run.is_calculated or run.needs_recalc) else 'btn-secondary') }}
+      {% if run.is_calculated and not run.needs_recalc %}{{ post_button(url_for('payroll.submit', run_id=run.id), 'Submit for approval', 'arrow-right', 'btn-primary', confirm='The run will be locked while it waits for approval.', confirm_title='Submit payroll for approval?') }}{% endif %}
+      <span style="flex:1"></span>
+      {{ post_button(url_for('payroll.delete_run', run_id=run.id), 'Delete draft', 'trash-2', 'btn-ghost', confirm='The draft run and its one-off inputs will be deleted.', confirm_title='Delete draft payroll?') }}
+    {% elif run.status == 'submitted' %}
+      <p class="muted small" style="margin:0;flex:1">{{ icon('clock', 'icon-sm') }} Submitted by {{ run.submitted_by.full_name if run.submitted_by else '—' }} on {{ run.submitted_at|dt }}. Calculated by {{ run.calculated_by.full_name if run.calculated_by else '—' }}.</p>
+      {% if can_approve %}
+        {{ post_button(url_for('payroll.approve', run_id=run.id), 'Approve and lock', 'check', 'btn-primary', confirm='Payslips will be published to employees and the run locked. Only a reversal can undo this.', confirm_title='Approve payroll for ' ~ run.label ~ '?', confirm_ok='Approve') }}
+      {% elif approve_blocked %}<span class="small muted">{{ approve_blocked }}</span>{% endif %}
+      {% if current_user.has_permission('payroll.approve') %}
+      <details class="inline-form"><summary class="btn btn-ghost">Return to draft</summary>
+        <form method="post" action="{{ url_for('payroll.return_run', run_id=run.id) }}" class="form">{{ note_form.csrf_token }}
+          <div class="field"><label for="ret-note">What needs to change?</label><textarea id="ret-note" name="note" rows="2" maxlength="500" required></textarea></div>
+          <div><button class="btn btn-secondary btn-sm" type="submit">Return</button></div></form></details>
+      {% endif %}
+    {% elif run.status == 'approved' %}
+      <p class="muted small" style="margin:0;flex:1">{{ icon('lock', 'icon-sm') }} Approved by {{ run.approved_by.full_name if run.approved_by else '—' }} on {{ run.approved_at|dt }}. Payslips are published to employees.</p>
+      {% if current_user.has_permission('payroll.approve') %}
+      <details class="inline-form"><summary class="btn btn-ghost">{{ icon('rotate-ccw', 'icon-sm') }}Reverse</summary>
+        <form method="post" action="{{ url_for('payroll.reverse', run_id=run.id) }}" class="form" data-confirm="Payslips will be withdrawn and you can create a new run for {{ run.label }}. Payments already made are not recalled." data-confirm-title="Reverse this payroll?" data-confirm-ok="Reverse">{{ note_form.csrf_token }}
+          <div class="field"><label for="rev-note">Reason</label><textarea id="rev-note" name="note" rows="2" maxlength="500" required></textarea></div>
+          <div><button class="btn btn-danger-soft btn-sm" type="submit">Reverse payroll</button></div></form></details>
+      {% endif %}
+    {% else %}
+      <p class="muted small" style="margin:0">This run is kept for audit.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% if run.is_calculated %}
+<div class="grid grid-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Employees paid</span><span class="stat-icon">{{ icon('users') }}</span></div><div class="stat-value">{{ run.employee_count }}</div><div class="stat-meta">{{ counts.warning }} with warnings · {{ counts.error }} not paid</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Gross pay</span><span class="stat-icon">{{ icon('banknote') }}</span></div><div class="stat-value">{{ money(run.total('gross')) }}</div><div class="stat-meta">{{ cur }} · basic {{ money(run.total('basic')) }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Net pay</span><span class="stat-icon teal">{{ icon('wallet') }}</span></div><div class="stat-value">{{ money(run.total('net_pay')) }}</div><div class="stat-meta">{{ cur }} to pay employees</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Employer cost</span><span class="stat-icon">{{ icon('building-2') }}</span></div><div class="stat-value">{{ money(run.total('employer_cost')) }}</div><div class="stat-meta">{{ cur }} incl. SSNIT 13%{% if run.total('pension_employer') > 0 %} + Tier 3{% endif %}</div></div>
+</div>
+
+<div class="grid grid-2">
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('landmark', 'icon-sm') }} Statutory remittances</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>PAYE to GRA</dt><dd>{{ money(run.total('total_tax')) }}</dd>
+        <dt>SSNIT Tier 1 (13.5%)</dt><dd>{{ money(run.total('tier1')) }}</dd>
+        <dt>Tier 2 trustee (5%)</dt><dd>{{ money(run.total('tier2')) }}</dd>
+        {% if run.total('pension_employee') + run.total('pension_employer') > 0 %}<dt>Tier 3 trustee</dt><dd>{{ money(run.total('pension_employee') + run.total('pension_employer')) }}</dd>{% endif %}
+      </dl><p class="small muted" style="margin-top:var(--space-3)">PAYE returns are due to GRA by the 15th of the following month.</p></div>
+    </section>
+    {% if current_user.has_permission('reports.payroll') %}
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('download', 'icon-sm') }} Reports (CSV)</h3></div>
+      <ul class="list">{% for k, label in reports.items() %}<li class="list-item"><a href="{{ url_for('payroll.report', run_id=run.id, kind=k) }}">{{ icon('file-text', 'icon-sm') }} {{ label }}</a></li>{% endfor %}</ul>
+      {% if run.status != 'approved' %}<div class="card-body small muted" style="padding-top:0">Draft figures — final once approved.</div>{% endif %}
+    </section>
+    {% endif %}
+    {% if run.status == 'approved' and current_user.has_permission('payroll.view') %}
+    <section class="card">
+      <div class="card-header"><h3>{{ icon('calculator', 'icon-sm') }} Accounting</h3></div>
+      <ul class="list">
+        <li class="list-item"><a href="{{ url_for('integrations.journal_preview', rid=run.id) }}">{{ icon('book-open-text', 'icon-sm') }} Review the payroll journal</a></li>
+        <li class="list-item"><a href="{{ url_for('integrations.journal_csv', rid=run.id) }}">{{ icon('file-spreadsheet', 'icon-sm') }} Download journal for your accounting system</a></li>
+      </ul>
+    </section>
+    {% endif %}
+</div>
+  <section class="card">
+    <div class="card-header"><h2>Payslips</h2>
+      <form method="get" class="flex gap-2 items-center" role="search">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name or number" aria-label="Search payslips" class="input-sm">
+        <select name="show" aria-label="Filter" class="input-sm" data-autosubmit><option value="">All ({{ run.lines|length }})</option><option value="warning" {% if show == 'warning' %}selected{% endif %}>Warnings ({{ counts.warning }})</option><option value="error" {% if show == 'error' %}selected{% endif %}>Not paid ({{ counts.error }})</option></select>
+      </form>
+    </div>
+    {% if lines %}
+    <div class="table-wrap"><table class="table table-stack payroll-table">
+      <thead><tr><th>Employee</th><th class="num">Basic</th><th class="num">Allowances</th><th class="num">Gross</th><th class="num">SSNIT</th><th class="num">Tax</th><th class="num">Other</th><th class="num">Net pay</th></tr></thead>
+      <tbody>{% for l in lines %}<tr>
+        <td class="cell-primary"><a href="{{ url_for('payroll.payslip', line_id=l.id) }}"><strong>{{ l.employee_name }}</strong></a> {% if l.status != 'ok' %}{{ badge('Not paid' if l.status == 'error' else 'Check', line_tones[l.status], False) }}{% endif %}
+          <div class="small muted">{{ l.employee_number }}{% if l.department_name %} · {{ l.department_name }}{% endif %}{% if l.figures.days_payable != l.figures.days_total %} · {{ l.figures.days_payable }}/{{ l.figures.days_total }} days{% endif %}</div>
+          {% if l.warnings %}<div class="small {{ 'text-danger' if l.status == 'error' else 'muted' }}">{{ l.warnings|join(' · ') }}</div>{% endif %}</td>
+        <td data-label="Basic" class="num">{{ money(l.d('basic')) }}</td>
+        <td data-label="Allowances" class="num">{{ money(l.d('taxable_allowances') + l.d('non_taxable_allowances') + l.d('overtime') + l.d('bonus')) }}</td>
+        <td data-label="Gross" class="num">{{ money(l.d('gross')) }}</td>
+        <td data-label="SSNIT" class="num">{{ money(l.d('ssnit_employee')) }}</td>
+        <td data-label="Tax" class="num">{{ money(l.total_tax) }}</td>
+        <td data-label="Other" class="num">{{ money(l.d('other_deductions') + l.d('pension_employee')) }}</td>
+        <td data-label="Net pay" class="num"><strong>{{ money(l.d('net_pay')) }}</strong></td>
+      </tr>{% endfor %}</tbody>
+      {% if not q and not show %}<tfoot><tr><th>Total</th><td class="num">{{ money(run.total('basic')) }}</td><td class="num">{{ money(run.total('taxable_allowances') + run.total('non_taxable_allowances') + run.total('overtime') + run.total('bonus')) }}</td><td class="num">{{ money(run.total('gross')) }}</td><td class="num">{{ money(run.total('ssnit_employee')) }}</td><td class="num">{{ money(run.total('total_tax')) }}</td><td class="num">{{ money(run.total('other_deductions') + run.total('pension_employee')) }}</td><td class="num"><strong>{{ money(run.total('net_pay')) }}</strong></td></tr></tfoot>{% endif %}
+    </table></div>
+    {% else %}{{ empty_state('search', 'No matching payslips', 'Try another search or filter.') }}{% endif %}
+  </section>
+{% elif run.status == 'draft' %}
+<section class="card">{{ empty_state('play', 'Not calculated yet', 'Add any one-off inputs (overtime, bonuses, deductions), then calculate. Basic salary and recurring allowances come from each employee’s pay setup; unpaid leave is deducted automatically.') }}</section>
+{% endif %}
+{% endblock %}

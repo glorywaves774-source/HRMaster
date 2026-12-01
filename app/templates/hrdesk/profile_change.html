@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}{{ req.section_label }} · {{ req.employee.full_name }}{% endblock %}
+{% block content %}
+{% set e = req.employee %}
+{{ breadcrumbs([('HR requests', url_for('hrdesk.index', tab='profile')), (req.section_label ~ ' · ' ~ e.full_name, None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(e, 'avatar-lg') }}<div><h1>{{ req.section_label }} change</h1><p>{{ e.full_name }} · {{ e.employee_number }} · requested {{ req.created_at|dt }}</p></div></div>
+  <div class="page-actions">{{ badge(req_labels[req.status], req_tones[req.status]) }}{% if current_user.has_permission('employees.view') %}<a class="btn btn-ghost" href="{{ url_for('employees.show', employee_id=e.id) }}">Open record</a>{% endif %}</div>
+</div>
+{% if req.section == 'bank' and req.status == 'pending' %}<div class="alert alert-warning">{{ icon('shield-check') }}<p><strong>Check before approving.</strong> Confirm the name on the bank statement matches the employee, and if anything looks unusual, call the employee on the number already on file — not one given in the request.</p></div>{% endif %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>Requested changes</h2></div>
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Field</th><th>Currently</th><th>Change to</th></tr></thead>
+      <tbody>{% for f, ch in req.changes.items() %}<tr>
+        <td class="cell-primary"><strong>{{ field_labels[f] }}</strong></td>
+        <td data-label="Currently" class="muted">{{ ess_display(f, ch.old) }}{% if req.status == 'pending' and (e[f] or none) != (ch.old or none) %}<div class="small text-danger">Now: {{ ess_display(f, e[f]) }} (changed since)</div>{% endif %}</td>
+        <td data-label="Change to"><strong>{{ ess_display(f, ch.new) }}</strong></td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% if req.note %}<div class="card-body"><p class="small muted">Employee's note</p><p>{{ req.note }}</p></div>{% endif %}
+    {% if req.attachment %}<div class="card-body"><a class="btn btn-secondary" href="{{ url_for('hrdesk.profile_attachment', req_id=req.id, inline=1) }}" target="_blank" rel="noopener">{{ icon('file-text', 'icon-sm') }}Supporting document: {{ req.attachment.filename }}</a></div>{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Decision</h3></div>
+      {% if req.status == 'pending' and can_decide %}
+      <form method="post" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        {{ field(form.note, rows=3, hint="Required if you don't approve. The employee sees it.") }}
+        <div class="flex gap-2" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit" name="action" value="approve">{{ icon('check', 'icon-sm') }}Approve and apply</button>
+          <button class="btn btn-secondary" type="submit" name="action" value="reject">Don't approve</button></div>
+      </form>
+      {% elif req.status == 'pending' %}<div class="card-body"><p class="muted small">{% if e.user_id == current_user.id %}You can't approve changes to your own record.{% else %}Bank changes need an approver with access to restricted data.{% endif %}</p></div>
+      {% else %}<div class="card-body"><p>{{ req_labels[req.status] }}{% if req.decided_by %} by {{ req.decided_by.full_name }}{% endif %}{% if req.decided_at %} on {{ req.decided_at|dt }}{% endif %}.</p>{% if req.decision_note %}<p class="muted">{{ req.decision_note }}</p>{% endif %}</div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

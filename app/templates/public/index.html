@@ -1,0 +1,111 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block title %}Human Resource Management. Simplified.{% endblock %}
+{% block body %}
+<header class="site-nav">
+  <a class="brand-row" href="{{ url_for('public.index') }}"><span class="brand-mark">H+</span>HRMaster+</a>
+  <nav class="links" aria-label="Site">
+    <a href="#modules">Modules</a><a href="#who">Who it's for</a><a href="#security">Security</a><a href="#pricing">Pricing</a>
+  </nav>
+  <div class="cta">
+    <button type="button" class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Toggle dark mode">{{ icon('moon') }}</button>
+    {% if current_user.is_authenticated %}
+      <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Open workspace {{ icon('arrow-right', 'icon-sm') }}</a>
+    {% else %}
+      <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Sign in</a>
+      <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Start free trial</a>
+    {% endif %}
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <span class="eyebrow">{{ icon('sparkles', 'icon-sm') }} Built for Ghana · Ready for the world</span>
+    <h1>Human Resource Management. <span class="grad">Simplified.</span></h1>
+    <p>A complete workforce platform for modern organizations: employee records, Ghana payroll with PAYE and SSNIT, attendance, leave, recruitment and performance, all in one secure workspace.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Start your 14-day free trial {{ icon('arrow-right', 'icon-sm') }}</a>
+      <a class="btn btn-secondary btn-lg" href="#pricing">See pricing</a>
+    </div>
+  </section>
+
+  <section class="section" id="modules">
+    <div class="section-head">
+      <h2>Everything HR, in one place</h2>
+      <p>Each module connects to the next, so you enter employee data once and it flows to attendance, leave and payroll.</p>
+    </div>
+    <div class="grid grid-3">
+      {% for ic, title, text in [
+        ('users', 'Employee management', 'Digital profiles, biodata, photographs, Ghana Card, contracts, departments and documents.'),
+        ('wallet', 'Ghana payroll', 'Salary structures, allowances, PAYE, SSNIT Tier 1 & 2, payslips and statutory reports.'),
+        ('clock', 'Attendance & time', 'Clock-in and clock-out, shifts, lateness, overtime and biometric device integration.'),
+        ('calendar-days', 'Leave management', 'Annual, sick, maternity and custom leave with balances and approval workflows.'),
+        ('briefcase', 'Recruitment', 'Vacancies, applications, CV database, interviews and one-click hiring.'),
+        ('target', 'Performance', 'KPIs, objectives, appraisals and multi-level reviews.'),
+        ('graduation-cap', 'Training & development', 'Training plans, nominations, costs, certificates and skills.'),
+        ('scale', 'Employee relations', 'Confidential disciplinary cases, grievances and investigations.'),
+        ('chart-column', 'HR analytics', 'Headcount, turnover, payroll cost and attendance dashboards.'),
+      ] %}
+      <div class="card feature">
+        <div class="stat-icon {% if loop.index is even %}teal{% endif %}">{{ icon(ic) }}</div>
+        <h3>{{ title }}</h3>
+        <p>{{ text }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section" id="who">
+    <div class="section-head"><h2>Designed for every kind of organization</h2></div>
+    <div class="segments">
+      <span>{{ icon('building-2', 'icon-sm') }} Private companies</span>
+      <span>{{ icon('heart-handshake', 'icon-sm') }} NGOs</span>
+      <span>{{ icon('school', 'icon-sm') }} Schools</span>
+      <span>{{ icon('hospital', 'icon-sm') }} Hospitals</span>
+      <span>{{ icon('landmark', 'icon-sm') }} Government institutions</span>
+      <span>{{ icon('briefcase', 'icon-sm') }} SMEs</span>
+      <span>{{ icon('globe', 'icon-sm') }} Large corporations</span>
+    </div>
+  </section>
+
+  <section class="section" id="security">
+    <div class="grid grid-3">
+      <div class="card feature"><div class="stat-icon">{{ icon('shield-check') }}</div><h3>Isolated workspaces</h3><p>Every organization's data is separated at the application and database layers, and automated tests check that separation.</p></div>
+      <div class="card feature"><div class="stat-icon teal">{{ icon('key-round') }}</div><h3>Role-based access</h3><p>Nine roles, from Organization Administrator to Employee, each with server-side permission checks.</p></div>
+      <div class="card feature"><div class="stat-icon">{{ icon('history') }}</div><h3>Full audit trail</h3><p>Every sign-in, change and approval is logged with who did it, when, and from where.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="pricing">
+    <div class="section-head">
+      <h2>Simple, transparent pricing</h2>
+      <p>Every plan starts with a 14-day free trial. Prices are in Ghana cedis per organization per month.</p>
+    </div>
+    <div class="grid grid-4">
+      {% set features = {
+        'starter': ['Employee records', 'Attendance & leave', 'Employee self-service', 'Up to 25 employees'],
+        'professional': ['Everything in Starter', 'Ghana payroll (PAYE & SSNIT)', 'Performance & documents', 'Up to 100 employees'],
+        'business': ['Everything in Professional', 'Recruitment & training', 'Analytics & API access', 'Up to 300 employees'],
+        'enterprise': ['Everything in Business', 'Custom branding & SSO', 'Dedicated onboarding', 'Unlimited employees'],
+      } %}
+      {% for key, plan in plans.items() %}
+      <div class="card price-card {% if key == 'professional' %}is-featured{% endif %}">
+        <div class="flex justify-between items-center"><h3>{{ plan.name }}</h3>{% if key == 'professional' %}<span class="badge badge-info no-dot">Popular</span>{% endif %}</div>
+        <div class="price">{% if plan.price_ghs %}GH₵{{ plan.price_ghs }}<small> /month</small>{% else %}Custom{% endif %}</div>
+        <ul>{% for f in features[key] %}<li>{{ icon('check') }}{{ f }}</li>{% endfor %}</ul>
+        {% if plan.price_ghs %}
+          <a class="btn {{ 'btn-primary' if key == 'professional' else 'btn-secondary' }} btn-block" href="{{ url_for('auth.register') }}">Start free trial</a>
+        {% else %}
+          {% if config.SALES_EMAIL %}
+          <a class="btn btn-secondary btn-block" href="mailto:{{ config.SALES_EMAIL }}?subject=HRMaster%2B%20Enterprise">Contact sales</a>
+          {% else %}
+          <a class="btn btn-secondary btn-block" href="{{ url_for('auth.register') }}">Start with a trial</a>
+          {% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+<footer class="site-footer">© HRMaster+ · Human Resource Management. Simplified. · Made in Ghana</footer>
+{% endblock %}

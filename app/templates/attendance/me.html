@@ -1,0 +1,99 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state, post_button, status_badge with context %}
+{% from "attendance/_macros.html" import state_badge with context %}
+{% block title %}My attendance{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>My attendance</h1><p>{{ now.strftime('%A, %d %B %Y') }} · {{ current_user.organization.timezone.replace('_', ' ') }}</p></div></div>
+{% if not employee %}
+<section class="card">{{ empty_state('clock', 'Your login is not linked to an employee record', 'Ask HR to link your account from your employee profile (Employment → Self-service login). Clocking in will then be available here.') }}</section>
+{% else %}
+<div class="grid grid-main-aside">
+  <div>
+    <section class="card clock-card">
+      <div class="card-body">
+        <div class="clock-time" data-live-clock data-tz="{{ current_user.organization.timezone }}">{{ now.strftime('%H:%M') }}</div>
+        <div class="muted">
+          {% if holiday %}{{ badge(holiday.name, 'info') }} Public holiday
+          {% elif schedule %}{{ schedule.name }} · {{ schedule.hours_label }} · {{ schedule.days_label }}
+          {% else %}No work schedule assigned{% endif %}
+        </div>
+        <div class="clock-status">
+          {% if open %}
+            {% if open.open_break %}{{ badge('On break since ' ~ (open.open_break.start_at|localtime), 'warning') }}
+            {% else %}{{ badge('Clocked in at ' ~ (open.clock_in_at|localtime), 'success') }}{% endif %}
+            {% if open.late_minutes %}{{ badge(fmt_minutes(open.late_minutes) ~ ' late', 'warning') }}{% endif %}
+          {% elif today and today.clock_out_at %}
+            {{ badge('Done for today: ' ~ (today.clock_in_at|localtime) ~ '–' ~ (today.clock_out_at|localtime), 'neutral') }}
+          {% else %}{{ badge('Not clocked in', 'neutral') }}{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('attendance.clock') }}" class="clock-actions" data-offline-clock>
+          {{ post_form.csrf_token }}
+          {% if not open and not (today and today.clock_out_at) %}
+            <button class="btn btn-primary btn-lg" name="action" value="in" type="submit">{{ icon('log-in') }}Clock in</button>
+          {% elif open %}
+            {% if open.open_break %}
+              <button class="btn btn-accent btn-lg" name="action" value="break_end" type="submit">{{ icon('play') }}End break</button>
+            {% else %}
+              <button class="btn btn-secondary btn-lg" name="action" value="break_start" type="submit">{{ icon('clock') }}Start break</button>
+              <button class="btn btn-primary btn-lg" name="action" value="out" type="submit">{{ icon('log-out') }}Clock out</button>
+            {% endif %}
+          {% endif %}
+        </form>
+        <p class="small muted mb-0">Your clock-in time and IP address are recorded. Forgot to clock? Request a correction below.</p>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Recent days</h2></div>
+      {% if history %}
+      <div class="table-wrap"><table class="table table-stack">
+        <thead><tr><th>Date</th><th>In</th><th>Out</th><th class="num">Worked</th><th class="num">Late</th><th class="num">Overtime</th><th>Status</th></tr></thead>
+        <tbody>{% for r in history %}<tr>
+          <td class="cell-primary"><strong>{{ r.work_date.strftime('%a %d %b') }}</strong></td>
+          <td data-label="In" class="mono">{{ r.clock_in_at|localtime }}</td>
+          <td data-label="Out" class="mono">{{ r.clock_out_at|localtime }}</td>
+          <td data-label="Worked" class="num">{{ fmt_minutes(r.worked_minutes) if r.clock_out_at else '—' }}</td>
+          <td data-label="Late" class="num">{{ fmt_minutes(r.late_minutes) if r.late_minutes else '—' }}</td>
+          <td data-label="Overtime" class="num">{{ fmt_minutes(r.overtime_minutes) if r.overtime_minutes else '—' }}</td>
+          <td data-label="Status">{{ state_badge(r.status) }}{% if r.source in ('manual', 'correction') %} <span class="small muted">({{ r.source }})</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% else %}{{ empty_state('calendar-check', 'No attendance yet', 'Your clock-ins will appear here.') }}{% endif %}
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>This month</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:1fr auto">
+        <dt>Days present</dt><dd>{{ month.present }}</dd>
+        <dt>Days late</dt><dd>{{ month.late }}</dd>
+        <dt>Days absent</dt><dd>{{ month.absent }}</dd>
+        <dt>Days on leave</dt><dd>{{ month.leave }}</dd>
+        <dt>Hours worked</dt><dd>{{ fmt_minutes(month.worked) }}</dd>
+        <dt>Overtime</dt><dd>{{ fmt_minutes(month.overtime) }}</dd>
+      </dl></div>
+    </section>
+    <section class="card">
+      <div class="card-header"><div><h3>Request a correction</h3><p>Missed a clock-in or clocked the wrong time?</p></div></div>
+      <form method="post" action="{{ url_for('attendance.request_correction') }}" class="card-body form">
+        {{ correction_form.csrf_token }}
+        {{ field(correction_form.work_date) }}
+        <div class="form-grid">{{ field(correction_form.clock_in) }}{{ field(correction_form.clock_out) }}</div>
+        {{ field(correction_form.reason, rows=2, placeholder="e.g. Fingerprint reader was offline") }}
+        <div><button class="btn btn-secondary" type="submit">Send for approval</button></div>
+      </form>
+    </section>
+    {% if corrections %}
+    <section class="card">
+      <div class="card-header"><h3>My requests</h3></div>
+      <ul class="list">{% for c in corrections %}
+        <li class="list-item" style="justify-content:space-between;align-items:center">
+          <div><strong>{{ c.work_date.strftime('%d %b') }}</strong> <span class="mono small">{{ c.clock_in_at|localtime }}–{{ c.clock_out_at|localtime }}</span>
+            <div class="meta">{{ c.reason|truncate(60) }}{% if c.review_note %} · “{{ c.review_note }}”{% endif %}</div></div>
+          <div class="flex gap-2 items-center">{{ badge(c.status|capitalize, {'pending': 'warning', 'approved': 'success', 'rejected': 'danger', 'cancelled': 'neutral'}[c.status]) }}
+            {% if c.status == 'pending' %}{{ post_button(url_for('attendance.cancel_correction', cid=c.id), '', 'x', 'btn-ghost btn-sm btn-icon', aria_label='Cancel request') }}{% endif %}</div>
+        </li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

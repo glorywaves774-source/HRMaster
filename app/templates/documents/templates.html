@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% block title %}Letter templates{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Documents', url_for('documents.index')), ('Letter templates', None)]) }}
+<div class="page-header"><div><h1>Letter templates</h1><p>Write a letter once with merge fields; generate it for any employee in seconds.</p></div>
+  <div class="page-actions">{{ post_button(url_for('documents.install_templates'), 'Add standard templates', 'sparkles', 'btn-secondary') }}<a class="btn btn-primary" href="{{ url_for('documents.new_template') }}">{{ icon('plus') }}New template</a></div></div>
+<section class="card">
+  {% if items %}<ul class="list">{% for t in items %}
+    <li class="list-item" style="flex-wrap:wrap{% if not t.active %};opacity:.65{% endif %}"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span>
+      <div style="flex:1;min-width:220px"><a href="{{ url_for('documents.edit_template', tid=t.id) }}"><strong>{{ t.name }}</strong></a>
+        <div class="meta">{{ t.kind_label }} · “{{ t.subject }}”</div></div>
+      <div class="flex gap-1 items-center" style="flex-wrap:wrap">{% if t.requires_signature %}{{ badge('E-signature', 'info', False) }}{% endif %}{% if not t.active %}{{ badge('Archived', 'neutral', False) }}{% endif %}
+        {% if t.active %}<a class="btn btn-secondary btn-sm" href="{{ url_for('documents.new_letter', template_id=t.id) }}">{{ icon('file-plus', 'icon-sm') }}Use</a>{{ post_button(url_for('documents.template_status', tid=t.id, op='archive'), 'Archive', None, 'btn-ghost btn-sm', aria_label='Archive ' ~ t.name) }}
+        {% else %}{{ post_button(url_for('documents.template_status', tid=t.id, op='restore'), 'Restore', None, 'btn-ghost btn-sm', aria_label='Restore ' ~ t.name) }}{% endif %}</div></li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('file-text', 'No templates yet', 'Start with the standard set — appointment, confirmation, promotion, transfer, salary adjustment, introduction and resignation acceptance — and adapt them to your house style.') }}{% endif %}
+</section>
+<section class="card"><div class="card-body small muted">{{ icon('info', 'icon-sm') }} The standard templates are starting points written for Ghana (they mention PAYE, SSNIT and the Labour Act, 2003). Have your own legal adviser review them before use.</div></section>
+{% endblock %}

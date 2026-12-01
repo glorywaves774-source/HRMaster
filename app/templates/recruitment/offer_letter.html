@@ -1,0 +1,12 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, brand_mark with context %}
+{% block title %}Offer · {{ data.candidate_name }}{% endblock %}
+{% block content %}
+<div class="no-print page-header">
+  <div><h1>Offer letter</h1><p>{{ data.candidate_name }} · <span class="mono">{{ data.reference }}</span></p></div>
+  <div class="page-actions">{% if draft %}{{ badge('Draft — not issued', 'warning') }}{% else %}{{ badge(offer.status|capitalize, offer_tones[offer.status]) }}{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('recruitment.application', app_id=offer.application_id) }}#offer">{{ icon('arrow-left', 'icon-sm') }}Back</a>
+    <button class="btn btn-primary" type="button" data-print>{{ icon('printer', 'icon-sm') }}Print / save as PDF</button></div>
+</div>
+{% include "recruitment/_offer_letter_body.html" %}
+{% endblock %}

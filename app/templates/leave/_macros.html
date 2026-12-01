@@ -1,0 +1,8 @@
+{% from "components/macros.html" import badge with context %}
+{% macro leave_status(r) -%}
+{{ badge(r.status|capitalize if r.status != 'pending' else ('Awaiting ' ~ ('HR' if r.approvals and r.approvals[r.current_step - 1].role == 'hr' else 'manager')), leave_tones[r.status]) }}
+{%- endmacro %}
+{% macro type_dot(t) -%}<span class="type-dot" style="background: {{ t.color }}"></span>{%- endmacro %}
+{% macro period(r) -%}
+{% if r.start_date == r.end_date %}{{ r.start_date.strftime('%a %d %b %Y') }}{% else %}{{ r.start_date.strftime('%d %b') }} – {{ r.end_date.strftime('%d %b %Y') }}{% endif %}
+{%- endmacro %}

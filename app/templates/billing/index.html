@@ -1,0 +1,137 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, field, badge, post_button, empty_state with context %}
+{% block title %}Billing{% endblock %}
+{% set FEATURES = {
+  'starter': ['Employee records & documents', 'Leave & attendance', 'Self-service & HR requests', 'Up to 25 employees'],
+  'professional': ['Everything in Starter', 'Payroll with PAYE & SSNIT', 'Performance & documents', 'AI HR assistant', 'Up to 100 employees'],
+  'business': ['Everything in Professional', 'Recruitment & training', 'Employee relations', 'Reports & analytics', 'Up to 300 employees'],
+} %}
+{% block content %}
+{% set next_renewal = (sub.current_period_end + timedelta1) if sub.current_period_end else none %}
+<div class="page-header"><div><h1>Billing</h1><p>Your HRMaster+ plan, invoices and payment method. Prices are in Ghana cedis{% if vat %} and exclude VAT, NHIL and GETFund (20% in total){% endif %}.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('billing.invoices_csv') }}">{{ icon('file-spreadsheet', 'icon-sm') }}Export invoices (CSV)</a></div></div>
+
+{% if org.billing_locked %}
+<div class="alert alert-danger">{{ icon('circle-alert') }}<p><strong>Your workspace is paused for non-payment.</strong> Your team can't sign in to use HRMaster+ until the open invoice is paid. Nothing has been deleted — paying reactivates it at once.{% if ov.open and can_manage %} <a href="{{ url_for('billing.invoice', iid=ov.open[0].id) }}">Pay {{ ov.open[0].number }} now</a>{% endif %}</p></div>
+{% elif sub.status == 'past_due' %}
+<div class="alert alert-warning">{{ icon('triangle-alert') }}<p><strong>Payment overdue.</strong> Pay by {{ sub.grace_until.strftime('%d %b %Y') if sub.grace_until else 'soon' }} to avoid a pause in service.{% if ov.open and can_manage %} <a href="{{ url_for('billing.invoice', iid=ov.open[0].id) }}">Pay {{ ov.open[0].number }} now</a>{% endif %}</p></div>
+{% elif org.status == 'trialing' and org.trial_period_open %}
+<div class="alert alert-info">{{ icon('sparkles') }}<p><strong>Free trial — {{ org.trial_days_left }} day{{ '' if org.trial_days_left == 1 else 's' }} left</strong> (until {{ org._trial_end().strftime('%d %b %Y') }}). Try any plan below at no cost; when the trial ends we'll send the first invoice for the plan you've chosen.</p></div>
+{% endif %}
+
+<div class="grid grid-main-aside">
+  <div class="stack">
+    <section class="card">
+      <div class="card-header"><div><h2>Your plan</h2></div>
+        {% if sub.status == 'active' %}{{ badge('Active', 'success') }}{% elif sub.status == 'trialing' %}{{ badge('Trial', 'info') }}{% elif sub.status == 'past_due' %}{{ badge('Payment overdue', 'danger') }}{% else %}{{ badge('Cancelled', 'neutral') }}{% endif %}</div>
+      <div class="card-body plan-summary">
+        <div>
+          <div class="plan-name">{{ PLANS[sub.plan].name }}</div>
+          <div class="muted">{% if sub.plan == 'enterprise' %}{% if sub.custom_monthly_price %}GH₵ {{ '{:,.2f}'.format(sub.custom_monthly_price) }} a month, agreed price{% else %}Price by agreement{% endif %}{% else %}GH₵ {{ '{:,.0f}'.format(prices[sub.plan][sub.interval]) }} {{ 'a year' if sub.interval == 'annual' else 'a month' }}{% endif %}{% if vat %} + taxes{% endif %}</div>
+          {% if sub.current_period_end %}<p class="small">Current period {{ sub.current_period_start.strftime('%d %b %Y') }} – {{ sub.current_period_end.strftime('%d %b %Y') }}.
+            {% if sub.cancel_at_period_end %}<strong>Ends on {{ sub.current_period_end.strftime('%d %b %Y') }}</strong> — it won't renew.{% else %}Renews on {{ next_renewal.strftime('%d %b %Y') }}{% if sub.card and sub.auto_renew %} with your saved card{% endif %}.{% endif %}</p>{% endif %}
+          {% if sub.pending_plan or sub.pending_interval %}<p class="small">{{ icon('calendar-clock', 'icon-sm') }} From the next renewal: <strong>{{ PLANS[sub.pending_plan or sub.plan].name }}</strong>, billed {{ 'yearly' if (sub.pending_interval or sub.interval) == 'annual' else 'monthly' }}.</p>{% endif %}
+        </div>
+        <div class="usage">
+          <span class="small muted">Employees</span>
+          <div class="usage-figure"><strong>{{ ov.employees }}</strong>{% if ov.limit %} <span class="muted">of {{ ov.limit }}</span>{% else %} <span class="muted">· no limit</span>{% endif %}</div>
+          {% if ov.limit %}{% set pct = [100, (ov.employees * 100 / ov.limit)|round|int]|min %}
+          <div class="meter" role="img" aria-label="{{ ov.employees }} of {{ ov.limit }} employees"><span class="meter-fill {{ 'is-warn' if pct >= 90 }}" style="width:{{ pct }}%"></span></div>
+          {% if org.status == 'trialing' %}<span class="small muted">During the trial you can add up to {{ ov.limit }}.</span>{% endif %}{% endif %}
+        </div>
+      </div>
+    </section>
+
+    {% if can_manage and sub.plan != 'enterprise' %}
+    <section class="card" id="plans">
+      <div class="card-header"><div><h2>{{ 'Choose your plan' if sub.status in ('trialing',) or not sub.current_period_end else 'Change plan' }}</h2>
+        <p class="small muted">{% if sub.current_period_end and sub.status == 'active' %}Upgrades start as soon as the pro-rated difference is paid. Downgrades and switching between monthly and yearly start at your next renewal.{% else %}Switch as often as you like before your first payment.{% endif %}</p></div></div>
+      <form method="post" action="{{ url_for('billing.change_plan') }}" class="card-body">
+        {{ form.csrf_token }}
+        <div class="interval-toggle" role="radiogroup" aria-label="Billing interval">
+          {% for val, lbl in [('monthly', 'Monthly'), ('annual', 'Yearly · 2 months free')] %}
+          <label class="interval-option"><input type="radio" name="interval" value="{{ val }}" {% if form.interval.data == val %}checked{% endif %}> {{ lbl }}</label>
+          {% endfor %}
+        </div>
+        <div class="plan-grid">
+          {% for key in ['starter', 'professional', 'business'] %}
+          <div class="plan-card {{ 'is-current' if sub.plan == key }}">
+            <div class="plan-card-head"><strong>{{ PLANS[key].name }}</strong>{% if sub.plan == key %}{{ badge('Current', 'success') }}{% elif sub.pending_plan == key %}{{ badge('From renewal', 'info') }}{% endif %}</div>
+            <div class="plan-price"><span class="plan-amount">GH₵ {{ '{:,.0f}'.format(prices[key].monthly) }}</span><span class="muted small">/month</span></div>
+            <div class="small muted">or GH₵ {{ '{:,.0f}'.format(prices[key].annual) }} a year</div>
+            <ul class="plan-features">{% for f in FEATURES[key] %}<li>{{ icon('check', 'icon-sm') }}{{ f }}</li>{% endfor %}</ul>
+            <button class="btn {{ 'btn-secondary' if sub.plan == key else 'btn-primary' }} btn-block" type="submit" name="plan" value="{{ key }}">{% if sub.plan == key %}Keep {{ PLANS[key].name }}{% else %}Choose {{ PLANS[key].name }}{% endif %}</button>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="small muted enterprise-note">{{ icon('building-2', 'icon-sm') }} More than 300 employees, several companies or special terms? <a href="mailto:{{ config.BILLING_SELLER_EMAIL }}?subject=HRMaster%2B%20Enterprise%20for%20{{ org.name|urlencode }}">Talk to us about Enterprise</a></p>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-header"><div><h2>Invoices</h2></div></div>
+      {% if history %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Invoice</th><th>Date</th><th>For</th><th class="num">Total</th><th>Status</th></tr></thead>
+        <tbody>{% for i in history %}<tr>
+          <td><a href="{{ url_for('billing.invoice', iid=i.id) }}">{{ i.number }}</a></td>
+          <td class="nowrap">{{ i.issue_date.strftime('%d %b %Y') }}</td>
+          <td>{{ PLANS[i.upgrade_to or i.plan].name }}{% if i.kind == 'upgrade' %} upgrade{% else %} · {{ i.period_start.strftime('%d %b') }} – {{ i.period_end.strftime('%d %b %Y') }}{% endif %}</td>
+          <td class="num nowrap">GH₵ {{ '{:,.2f}'.format(i.total) }}</td>
+          <td>{% if i.status == 'paid' %}{{ badge('Paid', 'success') }}{% elif i.status == 'open' %}{{ badge('Due ' ~ i.due_date.strftime('%d %b'), 'warning') }}{% else %}{{ badge('Void', 'neutral') }}{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty_state('receipt', 'No invoices yet', 'Your first invoice is issued when the trial ends, for the plan you have chosen.') }}{% endif %}
+    </section>
+  </div>
+
+  <aside class="stack">
+    {% if ov.open %}
+    <section class="card card-attention">
+      <div class="card-header"><div><h2>To pay</h2></div></div>
+      <ul class="list">
+        {% for i in ov.open %}
+        <li class="list-item"><div class="grow"><a href="{{ url_for('billing.invoice', iid=i.id) }}"><strong>{{ i.number }}</strong></a><div class="small muted">Due {{ i.due_date.strftime('%d %b %Y') }}</div></div>
+          <strong class="nowrap">GH₵ {{ '{:,.2f}'.format(i.total) }}</strong></li>
+        {% endfor %}
+      </ul>
+      {% if can_manage %}<div class="card-footer"><a class="btn btn-primary btn-block" href="{{ url_for('billing.invoice', iid=ov.open[0].id) }}">{{ icon('credit-card', 'icon-sm') }}Pay now</a></div>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-header"><div><h2>Payment method</h2></div></div>
+      <div class="card-body">
+        {% if sub.card %}
+        <div class="saved-card">{{ icon('credit-card') }}<div><strong>{{ (sub.card.brand or 'Card')|title }} •••• {{ sub.card.last4 }}</strong><div class="small muted">Expires {{ sub.card.exp }}</div></div></div>
+        <p class="small">Automatic renewal is <strong>{{ 'on' if sub.auto_renew else 'off' }}</strong>.</p>
+        {% if can_manage %}<div class="btn-row">{{ post_button(url_for('billing.toggle_auto_renew'), 'Turn off auto-renew' if sub.auto_renew else 'Turn on auto-renew', 'refresh-cw', 'btn-secondary btn-sm') }}
+          {{ post_button(url_for('billing.remove_card'), 'Remove card', 'trash-2', 'btn-ghost btn-sm', confirm='Remove the saved card? Future invoices will need to be paid by hand.', confirm_title='Remove card', confirm_ok='Remove') }}</div>{% endif %}
+        {% else %}
+        <p class="small">Pay each invoice by <strong>card</strong> or <strong>mobile money</strong> (MTN MoMo, Telecel Cash, AirtelTigo Money) through Paystack. Paying by card lets you save it for automatic renewal.</p>
+        {% endif %}
+        {% if provider == 'fake' %}<p class="small muted">{{ icon('flask-conical', 'icon-sm') }} Test mode: payments go to a test checkout, not Paystack.</p>{% endif %}
+      </div>
+    </section>
+
+    {% if can_manage %}
+    <form method="post" action="{{ url_for('billing.details') }}" class="card" id="details" novalidate>
+      {{ dform.csrf_token }}
+      <div class="card-header"><div><h2>Billing details</h2><p class="small muted">Printed on your invoices.</p></div></div>
+      <div class="card-body form">
+        {{ field(dform.billing_name) }}{{ field(dform.billing_email, hint='Invoices and receipts go here too.') }}
+        {{ field(dform.billing_address, rows=2) }}{{ field(dform.customer_tin, hint='Needed for input-VAT claims by VAT-registered customers.') }}
+      </div>
+      <div class="card-footer"><button class="btn btn-secondary" type="submit">{{ icon('check', 'icon-sm') }}Save details</button></div>
+    </form>
+    {% if sub.status == 'active' %}
+    <section class="card"><div class="card-body small">
+      {% if sub.cancel_at_period_end %}Your subscription ends on {{ sub.current_period_end.strftime('%d %b %Y') }}. {{ post_button(url_for('billing.resume'), 'Keep my subscription', 'rotate-ccw', 'btn-secondary btn-sm') }}
+      {% else %}Leaving? Cancel any time — you keep access until {{ sub.current_period_end.strftime('%d %b %Y') }} and your data is kept. {{ post_button(url_for('billing.cancel'), 'Cancel subscription', 'x', 'btn-ghost btn-sm', confirm='Cancel at the end of the current period? You can change your mind until then.', confirm_title='Cancel subscription', confirm_ok='Cancel subscription') }}{% endif %}
+    </div></section>
+    {% endif %}
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

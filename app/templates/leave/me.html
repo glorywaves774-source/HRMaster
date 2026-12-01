@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, field, empty_state with context %}
+{% from "leave/_macros.html" import leave_status, type_dot, period with context %}
+{% block title %}My leave{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>My leave</h1><p>Balances for {{ year }}, requests and approvals.</p></div></div>
+{% if not employee %}
+<section class="card">{{ empty_state('calendar-days', 'Your login is not linked to an employee record', 'Ask HR to link your account from your employee profile. You can then apply for leave here.') }}</section>
+{% else %}
+{% if balances %}
+<div class="grid grid-4 mb-4">
+  {% for b in balances %}
+  <div class="card stat-card">
+    <div class="stat-top"><span class="stat-label">{{ type_dot(b.leave_type) }} {{ b.leave_type.name }}</span></div>
+    <div class="stat-value">{{ d1(b.available) }}</div>
+    <div class="stat-meta">of {{ d1(b.entitled + b.adjustments) }} {{ b.leave_type.unit_label }} · {{ d1(b.taken) }} taken{% if b.pending %} · {{ d1(b.pending) }} pending{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="grid grid-main-aside">
+  <section class="card">
+    <div class="card-header"><h2>My requests</h2></div>
+    {% if requests %}
+    <div class="table-wrap"><table class="table table-stack">
+      <thead><tr><th>Leave</th><th>Dates</th><th class="num">Days</th><th>Status</th><th class="actions"></th></tr></thead>
+      <tbody>{% for r in requests %}<tr>
+        <td class="cell-primary"><a href="{{ url_for('leave.request_detail', rid=r.id) }}">{{ type_dot(r.leave_type) }} <strong>{{ r.leave_type.name }}</strong></a></td>
+        <td data-label="Dates">{{ period(r) }}</td>
+        <td data-label="Days" class="num">{{ d1(r.days) }}</td>
+        <td data-label="Status">{{ leave_status(r) }}</td>
+        <td class="actions">
+          {% if r.status == 'pending' %}
+          <form method="post" action="{{ url_for('leave.cancel', rid=r.id) }}" class="inline-form" data-confirm="Withdraw this leave request?" data-confirm-title="Cancel request?" data-confirm-ok="Cancel request">
+            {{ cancel_form.csrf_token }}<input type="hidden" name="next" value="{{ url_for('leave.me') }}"><button class="btn btn-ghost btn-sm" type="submit">Cancel</button></form>
+          {% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty_state('calendar-days', 'No leave requests yet', 'Use the form to apply. Your manager is notified straight away.') }}{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <div class="card-header"><div><h3>Apply for leave</h3><p>Weekends and public holidays are not counted for working-day leave.</p></div></div>
+      {% if form.leave_type_id.choices|length > 1 %}
+      <form method="post" enctype="multipart/form-data" class="card-body form" novalidate>
+        {{ form.csrf_token }}
+        {{ field(form.leave_type_id) }}
+        <div class="form-grid">{{ field(form.start_date) }}{{ field(form.end_date) }}</div>
+        {{ field(form.reason, rows=2) }}
+        {{ field(form.relief_employee_id) }}
+        {{ field(form.contact_during_leave, placeholder="Phone or email") }}
+        {{ field(form.attachment, hint="Required for sick, maternity and study leave.", accept=".pdf,.png,.jpg,.jpeg,.webp,.docx") }}
+        <div><button class="btn btn-primary" type="submit">{{ icon('calendar-days', 'icon-sm') }}Submit request</button></div>
+      </form>
+      {% else %}<div class="card-body small muted">Your organization has not set up leave types yet.</div>{% endif %}
+    </section>
+    {% if types %}
+    <section class="card">
+      <div class="card-header"><h3>Leave policies</h3></div>
+      <ul class="list">{% for t in types %}<li class="list-item"><span>{{ type_dot(t) }}</span><div><strong>{{ t.name }}</strong>{% if not t.paid %} {{ badge('Unpaid', 'neutral', False) }}{% endif %}
+        <div class="meta">{% if t.tracks_balance %}{{ d1(t.annual_entitlement) }} {{ t.unit_label }} a year{% elif t.max_days_per_request %}Up to {{ d1(t.max_days_per_request) }} {{ t.unit_label }} per request{% endif %}{% if t.min_notice_days %} · {{ t.min_notice_days }} days' notice{% endif %}{% if t.description %}. {{ t.description }}{% endif %}</div></div></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

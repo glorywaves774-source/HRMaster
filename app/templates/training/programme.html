@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, breadcrumbs with context %}
+{% from "training/_macros.html" import session_when with context %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Programmes', url_for('training.programmes')), (p.title, None)]) }}
+<div class="page-header">
+  <div><h1>{{ p.title }} {% if p.status == 'archived' %}{{ badge('Archived', 'neutral') }}{% endif %}{% if p.mandatory %}{{ badge('Mandatory', 'danger', False) }}{% endif %}</h1>
+    <p>{{ p.code }} · {{ p.category_label }} · {{ p.delivery_label }} · {{ p.provider.name if p.provider else 'Internal' }}</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('training.edit_programme', pid=p.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+    {% if p.status == 'active' %}{{ post_button(url_for('training.programme_status', pid=p.id, op='archive'), 'Archive', 'archive', 'btn-ghost', confirm='It will no longer be offered for new sessions. History is kept.', confirm_title='Archive ' ~ p.title ~ '?') }}
+      <a class="btn btn-primary" href="{{ url_for('training.new_session', programme_id=p.id) }}">{{ icon('plus') }}Schedule a session</a>
+    {% else %}{{ post_button(url_for('training.programme_status', pid=p.id, op='restore'), 'Restore', 'rotate-ccw', 'btn-secondary') }}{% endif %}
+  </div>
+</div>
+<div class="grid grid-4">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Duration</span><span class="stat-icon">{{ icon('clock') }}</span></div><div class="stat-value">{{ p.duration_hours|round(1) if p.duration_hours else '—' }}</div><div class="stat-meta">hours</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Cost per person</span><span class="stat-icon">{{ icon('wallet') }}</span></div><div class="stat-value">{{ 'GH₵{:,.0f}'.format(p.cost_per_participant) if p.cost_per_participant else '—' }}</div><div class="stat-meta">fees and materials</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Certificate</span><span class="stat-icon">{{ icon('badge-check') }}</span></div><div class="stat-value">{{ (p.certificate_valid_months ~ ' mo') if p.issues_certificate and p.certificate_valid_months else ('Yes' if p.issues_certificate else 'No') }}</div><div class="stat-meta">{{ 'validity' if p.certificate_valid_months else ('no expiry' if p.issues_certificate else 'not issued') }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Participant rating</span><span class="stat-icon teal">{{ icon('star') }}</span></div><div class="stat-value">{{ rating or '—' }}</div><div class="stat-meta">{{ n_ratings }} evaluation{{ 's' if n_ratings != 1 }}</div></div>
+</div>
+{% if p.description or p.skills %}<section class="card"><div class="card-body">
+  {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+  {% if p.skills %}<div class="flex gap-2" style="flex-wrap:wrap"><span class="small muted">Skills developed:</span>{% for k in p.skills %}{{ badge(k, 'info', False) }}{% endfor %}</div>{% endif %}
+</div></section>{% endif %}
+<section class="card"><div class="card-header"><h2>Sessions</h2></div>
+  {% if sessions %}<ul class="list">{% for s in sessions %}
+    <li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><a href="{{ url_for('training.session', sid=s.id) }}"><strong>{{ session_when(s) }}</strong></a><div class="meta">{{ s.venue or 'Venue to be confirmed' }}{% if s.trainer %} · {{ s.trainer }}{% endif %}</div></div>
+      {{ badge(s.status_label, {'planned': 'info', 'completed': 'success', 'cancelled': 'danger'}[s.status]) }}</li>
+  {% endfor %}</ul>
+  {% else %}{{ empty_state('calendar-days', 'No sessions yet', 'Schedule the first session of this programme.') }}{% endif %}
+</section>
+{% endblock %}

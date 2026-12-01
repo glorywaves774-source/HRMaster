@@ -1,0 +1,45 @@
+{% extends "layouts/base.html" %}
+{% from "components/macros.html" import field, icon with context %}
+{% block title %}Set up your organization{% endblock %}
+{% block body %}
+<header class="site-nav">
+  <span class="brand-row"><span class="brand-mark">H+</span>HRMaster+</span>
+  <div class="cta">
+    <form method="post" action="{{ url_for('auth.logout') }}">{{ post_form.csrf_token }}<button class="btn btn-ghost" type="submit">{{ icon('log-out', 'icon-sm') }}Sign out</button></form>
+  </div>
+</header>
+<main class="onboarding" id="main">
+  <div class="steps" aria-label="Step 2 of 2"><span class="is-done"></span><span class="is-done"></span></div>
+  <h1 style="font-size:var(--text-2xl)">Set up your organization</h1>
+  <p class="muted mb-4">This creates your private HRMaster+ workspace. You can change these details later in Settings.</p>
+  <form method="post" class="card" novalidate>
+    {{ form.csrf_token }}
+    <div class="card-body form">
+      {{ field(form.name, autofocus=True, placeholder="e.g. Kumasi Grace Academy") }}
+      <fieldset class="field" style="border:0;padding:0;margin:0">
+        <legend class="label required" style="margin-bottom:6px">Organization type</legend>
+        <div class="choice-grid">
+          {% for value, label, ic in org_types %}
+          <label class="choice">
+            <input type="radio" name="{{ form.org_type.name }}" value="{{ value }}" {% if form.org_type.data == value %}checked{% endif %}>
+            <span>{{ icon(ic) }}{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% for e in form.org_type.errors %}<span class="error">{{ e }}</span>{% endfor %}
+      </fieldset>
+      <div class="form-grid">
+        {{ field(form.country_code) }}
+        {{ field(form.size_band) }}
+        {{ field(form.currency) }}
+        {{ field(form.timezone) }}
+        {{ field(form.industry, placeholder="e.g. Education, Health, Finance") }}
+        {{ field(form.phone, placeholder="+233 24 000 0000", autocomplete="tel") }}
+      </div>
+    </div>
+    <div class="card-footer">
+      <button type="submit" class="btn btn-primary btn-lg">Create workspace {{ icon('arrow-right', 'icon-sm') }}</button>
+    </div>
+  </form>
+</main>
+{% endblock %}

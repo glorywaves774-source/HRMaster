@@ -1,0 +1,11 @@
+{% extends "layouts/careers.html" %}
+{% from "components/macros.html" import icon with context %}
+{% block page_title %}Application received{% endblock %}
+{% block content %}
+<div class="card careers-message"><div class="card-body">
+  <div class="stat-icon teal">{{ icon('check') }}</div>
+  <h1>Thank you for applying</h1>
+  <p>We've received your application for <strong>{{ v.title }}</strong>. The {{ org.name }} team will review it and contact you if you are shortlisted.</p>
+  <a class="btn btn-secondary" href="{{ url_for('careers.index', org_slug=org.slug) }}">See other jobs</a>
+</div></div>
+{% endblock %}

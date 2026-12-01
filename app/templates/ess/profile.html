@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, post_button, breadcrumbs with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+{% set e = employee %}
+{{ breadcrumbs([('My home', url_for('ess.home')), ('My profile', None)]) }}
+<div class="page-header">
+  <div class="flex items-center gap-3">{{ emp_avatar(e, 'avatar-lg') }}<div><h1>{{ e.full_name }}</h1><p>{{ e.employee_number }}{% if e.position %} · {{ e.position.title }}{% endif %}</p></div></div>
+</div>
+<div class="alert alert-info">{{ icon('info') }}<p>To keep records accurate, changes go to HR for approval. Your record updates as soon as they approve.</p></div>
+<div class="grid grid-main-aside">
+  <div>
+    {% for key, sec in profile_sections.items() %}
+    {% set p = pending.get(key) %}
+    <section class="card">
+      <div class="card-header"><h2>{{ icon(sec[1], 'icon-sm') }} {{ sec[0] }}</h2>
+        {% if p %}{{ badge('Change waiting for HR', 'warning') }}{% else %}<a class="btn btn-secondary btn-sm" href="{{ url_for('ess.change', section=key) }}">{{ icon('pencil', 'icon-sm') }}Request change</a>{% endif %}</div>
+      <div class="card-body">
+        <dl class="kv">{% for f in sec[2] %}{% if not (key == 'bank' and ((e.payment_method == 'bank' and f.startswith('mobile')) or (e.payment_method == 'mobile_money' and f.startswith('bank')) or (e.payment_method == 'cash' and f != 'payment_method'))) %}
+          <dt>{{ field_labels[f] }}</dt><dd>{{ ess_mask(f, e[f]) }}</dd>{% endif %}{% endfor %}</dl>
+        {% if p %}
+        <div class="pending-box">
+          <p class="small"><strong>Requested {{ p.created_at|dt }}:</strong></p>
+          <ul class="small">{% for f, ch in p.changes.items() %}<li>{{ field_labels[f] }}: {{ ess_mask(f, ch.old) }} → <strong>{{ ess_mask(f, ch.new) }}</strong></li>{% endfor %}</ul>
+          {{ post_button(url_for('ess.cancel_change', req_id=p.id), 'Cancel this change', 'x', 'btn-ghost btn-sm', confirm='Your requested change will be withdrawn.', confirm_title='Cancel change?') }}
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+  <aside>
+    <section class="card">
+      <div class="card-header"><h3>Employment</h3></div>
+      <div class="card-body"><dl class="kv" style="grid-template-columns:auto 1fr">
+        <dt>Department</dt><dd>{{ e.department.name if e.department else '—' }}</dd>
+        <dt>Position</dt><dd>{{ e.position.title if e.position else '—' }}</dd>
+        <dt>Reports to</dt><dd>{{ e.supervisor.full_name if e.supervisor else '—' }}</dd>
+        <dt>Type</dt><dd>{{ e.employment_type|replace('_', ' ')|capitalize }}</dd>
+        <dt>Started</dt><dd>{{ e.hire_date.strftime('%d %b %Y') }}</dd>
+        {% if e.probation_end_date %}<dt>Probation ends</dt><dd>{{ e.probation_end_date.strftime('%d %b %Y') }}</dd>{% endif %}
+        <dt>Ghana Card</dt><dd>{{ ess_mask('bank_account_number', e.ghana_card_number) if e.ghana_card_number else '—' }}</dd>
+        <dt>SSNIT</dt><dd>{{ ess_mask('bank_account_number', e.ssnit_number) if e.ssnit_number else '—' }}</dd>
+      </dl><p class="small muted" style="margin-top:var(--space-3)">Something wrong here? <a href="{{ url_for('ess.requests', kind='general') }}">Ask HR</a>.</p></div>
+    </section>
+    {% if history %}
+    <section class="card">
+      <div class="card-header"><h3>Past changes</h3></div>
+      <ul class="list">{% for r in history %}<li class="list-item" style="justify-content:space-between;flex-wrap:wrap"><span>{{ r.section_label }}<div class="meta">{{ r.created_at|dt }}{% if r.decision_note %} · {{ r.decision_note }}{% endif %}</div></span>{{ badge(req_labels[r.status], req_tones[r.status], False) }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, breadcrumbs with context %}
+{% from "leave/_macros.html" import type_dot, period with context %}
+{% from "employees/_macros.html" import emp_avatar with context %}
+{% block title %}Leave approvals{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Dashboard', url_for('dashboard.index')), ('Leave approvals', None)]) }}
+<div class="page-header"><div><h1>Leave approvals</h1><p>Requests waiting for your decision{% if current_user.has_permission('leave.manage') %}, including HR approvals and any step you can override{% endif %}.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('leave.calendar') }}">{{ icon('calendar-check') }}Leave calendar</a></div></div>
+<section class="card">
+  {% if pending %}
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th class="num">Days</th><th>Step</th><th class="actions"></th></tr></thead>
+    <tbody>{% for r in pending %}<tr>
+      <td class="cell-primary"><a class="cell-user" href="{{ url_for('leave.request_detail', rid=r.id) }}" style="color:inherit;text-decoration:none">{{ emp_avatar(r.employee) }}<div><strong>{{ r.employee.full_name }}</strong><div class="meta">{{ r.employee.department.name if r.employee.department else '' }} · submitted {{ r.created_at|dt('%d %b') }}</div></div></a></td>
+      <td data-label="Leave">{{ type_dot(r.leave_type) }} {{ r.leave_type.name }}{% if r.attachment %} {{ icon('file-text', 'icon-sm muted') }}{% endif %}</td>
+      <td data-label="Dates">{{ period(r) }}</td>
+      <td data-label="Days" class="num">{{ d1(r.days) }}</td>
+      <td data-label="Step" class="small">{{ r.current_step }} of {{ r.total_steps }} · {{ 'Line manager' if r.approvals[r.current_step - 1].role == 'manager' else 'HR' }}</td>
+      <td class="actions">
+        <form method="post" action="{{ url_for('leave.decide', rid=r.id, decision='approve') }}" class="review-form">
+          {{ form.csrf_token }}<input type="hidden" name="next" value="{{ url_for('leave.approvals') }}">
+          <input type="text" name="note" placeholder="Note (needed to decline)" aria-label="Note" maxlength="500">
+          <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 'icon-sm') }}Approve</button>
+          <button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('leave.decide', rid=r.id, decision='reject') }}">Decline</button>
+        </form>
+      </td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('check-circle-2', 'All caught up', 'No leave requests are waiting for you.') }}{% endif %}
+</section>
+{% endblock %}

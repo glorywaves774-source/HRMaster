@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state with context %}
+{% from "documents/_macros.html" import sig_badge with context %}
+{% block title %}My letters{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>My letters</h1><p>Letters HR has issued to you, and documents waiting for your signature.</p></div></div>
+{% set open = reqs|selectattr('effective_status', 'equalto', 'pending')|list %}
+{% if open %}<section class="card action-card"><div class="card-header"><h2>{{ icon('pen-line') }} To sign</h2></div>
+  <ul class="list">{% for r in open %}<li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><strong>{{ r.title }}</strong><div class="meta">Sent {{ r.requested_at|localtime('%d %b %Y') }} · please sign by {{ r.expires_on.strftime('%d %b %Y') }}</div></div><a class="btn btn-primary btn-sm" href="{{ url_for('documents.my_sign', sid=r.id) }}">Review and sign</a></li>{% endfor %}</ul></section>{% endif %}
+<section class="card"><div class="card-header"><h2>Letters</h2></div>
+  {% if rows %}<ul class="list">{% for l in rows %}<li class="list-item" style="flex-wrap:wrap"><span class="list-icon">{{ icon('file-text', 'icon-sm') }}</span><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.my_letter', lid=l.id) }}"><strong>{{ l.subject }}</strong></a><div class="meta"><span class="mono">{{ l.reference }}</span> · {{ l.issued_at|localtime('%d %b %Y') }}</div></div>{% if l.voided_at %}{{ badge('Void', 'danger', False) }}{% endif %}</li>{% endfor %}</ul>
+  {% else %}{{ empty_state('file-text', 'No letters yet', 'Letters HR issues to you will appear here.') }}{% endif %}
+</section>
+{% set done = reqs|rejectattr('effective_status', 'equalto', 'pending')|list %}
+{% if done %}<section class="card"><div class="card-header"><h2>Signature history</h2></div>
+  <ul class="list">{% for r in done %}<li class="list-item" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><a href="{{ url_for('documents.my_sign', sid=r.id) }}">{{ r.title }}</a><div class="meta">{{ r.requested_at|localtime('%d %b %Y') }}</div></div>{{ sig_badge(r) }}</li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

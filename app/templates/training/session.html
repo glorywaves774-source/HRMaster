@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, badge, empty_state, post_button, field, breadcrumbs with context %}
+{% from "training/_macros.html" import session_when, seats_badge with context %}
+{% set p = s.programme %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+{{ breadcrumbs([('Training', url_for('training.index') if manage else url_for('training.calendar')), (s.label, None)]) }}
+<div class="page-header">
+  <div><h1>{{ p.title }} {{ seats_badge(s, seats) }}</h1>
+    <p>{{ session_when(s) }} · {{ s.venue or 'Venue to be confirmed' }}{% if s.trainer %} · {{ s.trainer }}{% endif %} · {{ p.delivery_label }}{% if p.duration_hours %} · {{ p.duration_hours|round(1) }} h{% endif %}</p></div>
+  {% if manage and s.status == 'planned' %}<div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('training.edit_session', sid=s.id) }}">{{ icon('pencil', 'icon-sm') }}Edit</a>
+    <a class="btn btn-ghost" href="{{ url_for('training.programme', pid=p.id) }}">{{ icon('layers', 'icon-sm') }}Programme</a>
+  </div>{% endif %}
+</div>
+{% if s.status == 'cancelled' %}<div class="alert alert-danger">{{ icon('ban') }}<div>This session was cancelled{% if s.notes %}: {{ s.notes }}{% endif %}</div></div>{% endif %}
+
+<div class="grid grid-4">
+  {% if s.status == 'completed' %}{% set att = noms|selectattr('status', 'equalto', 'completed')|list|length %}{% set conf = noms|selectattr('status', 'in', ['completed', 'did_not_attend'])|list|length %}
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Attended</span><span class="stat-icon teal">{{ icon('user-check') }}</span></div><div class="stat-value">{{ att }}<small class="muted"> / {{ conf }}</small></div><div class="stat-meta">of those confirmed</div></div>
+  {% else %}
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Confirmed</span><span class="stat-icon teal">{{ icon('user-check') }}</span></div><div class="stat-value">{{ confirmed }}{% if s.capacity %}<small class="muted"> / {{ s.capacity }}</small>{% endif %}</div><div class="stat-meta">{{ 'places taken' if s.capacity else 'no limit' }}</div></div>{% endif %}
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Waiting</span><span class="stat-icon">{{ icon('inbox') }}</span></div><div class="stat-value">{{ noms|selectattr('status', 'in', ['pending', 'waitlisted'])|list|length }}</div><div class="stat-meta">approval or waiting list</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Cost per person</span><span class="stat-icon">{{ icon('wallet') }}</span></div><div class="stat-value">{{ 'GH₵{:,.0f}'.format(p.cost_per_participant) if p.cost_per_participant else '—' }}</div><div class="stat-meta">{% if s.fixed_cost %}+ GH₵{{ '{:,.0f}'.format(s.fixed_cost) }} session cost{% else %}no session cost{% endif %}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Feedback</span><span class="stat-icon">{{ icon('star') }}</span></div><div class="stat-value">{{ evaluation.average if evaluation else '—' }}</div><div class="stat-meta">{{ (evaluation.count ~ ' rating' ~ ('s' if evaluation.count != 1 else '')) if evaluation else 'after completion' }}</div></div>
+</div>
+
+{% if mine and not manage %}<div class="alert alert-info">{{ icon('info') }}<div>Your status: <strong>{{ mine.status_label }}</strong>.</div></div>
+{% elif not mine and not manage and s.status == 'planned' and s.open_for_requests and current_user.has_permission('training.self') %}
+<div class="card"><div class="card-body flex gap-2 items-center" style="justify-content:space-between;flex-wrap:wrap"><span>This session is open for requests.</span>{{ post_button(url_for('training.request_place', sid=s.id), 'Request a place', 'send', 'btn-primary btn-sm') }}</div></div>{% endif %}
+
+{% if can_nominate and form.employees.choices %}
+<section class="card"><div class="card-header"><h2>Nominate {{ 'employees' if manage else 'team members' }}</h2></div>
+  <form method="post" class="card-body form" novalidate>
+    {{ form.csrf_token }}{% if dev_id %}<input type="hidden" name="development_action_id" value="{{ dev_id }}">
+    <div class="alert alert-info">{{ icon('target') }}<div>Nominating from a development plan — the action is marked done when they complete this training.</div></div>{% endif %}
+    <div class="field"><label for="emp-filter">Who should attend?</label>
+      <input type="search" id="emp-filter" class="input-sm" placeholder="Filter by name" data-filter-list="#nominee-list" aria-controls="nominee-list">
+      <ul class="pick-list" id="nominee-list">{% for c in form.employees.choices %}<li><label class="checkbox"><input type="checkbox" name="employees" value="{{ c.value }}" {% if c.value in (form.employees.data or []) %}checked{% endif %}> {{ c.label }}</label></li>{% endfor %}</ul>
+      {% for e in form.employees.errors %}<span class="error" role="alert">{{ icon('circle-alert', 'icon-sm') }}{{ e }}</span>{% endfor %}</div>
+    {{ field(form.reason, placeholder="Why this training? (optional)") }}
+    <div><button class="btn btn-primary" type="submit">{{ icon('user-plus', 'icon-sm') }}Nominate</button> <span class="small muted">Nominations are confirmed straight away{% if s.capacity %}, or waitlisted once the {{ s.capacity }} places are taken{% endif %}.</span></div>
+  </form></section>
+{% endif %}
+
+<section class="card"><div class="card-header"><h2>{{ 'Participants' if manage else 'Your team on this session' }}</h2></div>
+  {% if noms %}
+  {% set completable = manage and s.status == 'planned' and s.start_date <= today and noms|selectattr('status', 'equalto', 'approved')|list %}
+  {% if completable %}<form method="post" action="{{ url_for('training.complete', sid=s.id) }}" id="complete-form" data-confirm="Results are recorded, certificates issued and skills updated. Anyone still waiting is released." data-confirm-title="Complete this session?" data-confirm-ok="Complete session">{{ post_form.csrf_token }}</form>{% endif %}
+  <div class="table-wrap"><table class="table table-stack"><thead><tr><th>Employee</th><th>Status</th><th>How</th>{% if completable %}<th>Attendance</th><th>Result</th><th class="num">Score</th>{% elif s.status == 'completed' %}<th>Result</th><th>Feedback</th>{% endif %}<th></th></tr></thead><tbody>
+  {% for n in noms %}<tr>
+    <td data-label="Employee"><strong>{{ n.employee.full_name }}</strong><div class="meta">{{ n.employee.department.name if n.employee.department else '' }}</div></td>
+    <td data-label="Status">{{ badge(n.status_label, nom_tones[n.status]) }}{% if n.decision_note %}<div class="small muted">{{ n.decision_note }}</div>{% endif %}</td>
+    <td data-label="How"><span class="small">{{ n.source_label }}</span>{% if n.reason %}<div class="small muted">{{ n.reason }}</div>{% endif %}</td>
+    {% if completable %}
+      {% if n.status == 'approved' %}
+      <td data-label="Attendance"><select name="att-{{ n.id }}" form="complete-form" class="input-sm" aria-label="Attendance for {{ n.employee.full_name }}"><option value="attended">Attended</option><option value="absent">Absent</option></select></td>
+      <td data-label="Result"><select name="res-{{ n.id }}" form="complete-form" class="input-sm" aria-label="Result for {{ n.employee.full_name }}">{% for k, l in results %}<option value="{{ k }}" {% if k == ('passed' if p.issues_certificate else 'attended') %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+      <td data-label="Score" class="num"><input type="text" name="score-{{ n.id }}" form="complete-form" inputmode="decimal" class="input-sm" style="width:5.5rem" placeholder="—" aria-label="Score for {{ n.employee.full_name }}"></td>
+      {% else %}<td></td><td></td><td></td>{% endif %}
+    {% elif s.status == 'completed' %}
+      <td data-label="Result">{{ result_labels[n.result] if n.result else '—' }}{% if n.score is not none %} · {{ n.score }}{% endif %}</td>
+      <td data-label="Feedback">{% if n.evaluation_rating %}<span class="rating-chip r{{ n.evaluation_rating }}">{{ n.evaluation_rating }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    {% endif %}
+    <td class="row-actions">{% if s.status == 'planned' and n.status in ('pending', 'approved', 'waitlisted') and (manage or (mine and mine.id == n.id)) %}{{ post_button(url_for('training.withdraw', nid=n.id), 'Withdraw', None, 'btn-ghost btn-sm', confirm='Their place is released' ~ (' and the next person on the waiting list is confirmed' if n.status == 'approved' else '') ~ '.', confirm_title='Withdraw ' ~ n.employee.full_name ~ '?', aria_label='Withdraw ' ~ n.employee.full_name) }}{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% if completable %}<div class="card-footer"><span class="small muted">Record attendance and results for confirmed participants, then complete the session.</span><button class="btn btn-primary" type="submit" form="complete-form">{{ icon('check-check', 'icon-sm') }}Complete session</button></div>
+  {% elif manage and s.status == 'planned' and s.start_date > today %}<div class="card-footer"><span class="small muted">You can record attendance and results once the session starts on {{ s.start_date.strftime('%d %b') }}.</span></div>{% endif %}
+  {% else %}{{ empty_state('users', 'Nobody on this session yet', 'Nominate employees above, or wait for requests.' if manage else 'Nobody from your team is booked.') }}{% endif %}
+</section>
+
+{% if evaluation and evaluation.comments %}<section class="card"><div class="card-header"><h2>What participants said</h2></div>
+  <ul class="list">{% for c in evaluation.comments %}<li class="list-item">“{{ c }}”</li>{% endfor %}</ul></section>{% endif %}
+
+{% if manage and s.status == 'planned' %}
+<section class="card"><div class="card-header"><h3>Cancel this session</h3></div>
+  <form method="post" action="{{ url_for('training.cancel', sid=s.id) }}" class="card-body flex gap-2 items-center" style="flex-wrap:wrap" data-confirm="Everyone booked or waiting is told it's cancelled." data-confirm-title="Cancel this session?" data-confirm-ok="Cancel session">
+    {{ post_form.csrf_token }}<input type="text" name="reason" class="input-sm" required maxlength="500" placeholder="Reason, e.g. trainer unavailable" aria-label="Reason for cancelling" style="flex:1;min-width:220px">
+    <button class="btn btn-danger btn-sm" type="submit">{{ icon('ban', 'icon-sm') }}Cancel session</button></form></section>
+{% endif %}
+{% endblock %}

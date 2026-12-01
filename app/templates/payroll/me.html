@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% from "components/macros.html" import icon, empty_state with context %}
+{% block title %}My payslips{% endblock %}
+{% block content %}
+{% set cur = current_user.organization.currency %}
+<div class="page-header"><div><h1>My payslips</h1><p>Payslips appear here once payroll is approved.</p></div></div>
+{% if not employee %}
+<section class="card">{{ empty_state('user-x', 'Your account is not linked to an employee record', 'Ask HR to link your user account to your employee record.') }}</section>
+{% elif not slips %}
+<section class="card">{{ empty_state('file-text', 'No payslips yet', 'Your payslips will appear here after your first approved payroll.') }}</section>
+{% else %}
+{% set latest = slips[0] %}
+<div class="grid grid-3">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Latest net pay · {{ latest.run.label }}</span><span class="stat-icon teal">{{ icon('wallet') }}</span></div><div class="stat-value">{{ money(latest.d('net_pay')) }}</div><div class="stat-meta">{{ cur }} · paid {{ latest.run.pay_date.strftime('%d %b %Y') }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Gross pay</span><span class="stat-icon">{{ icon('banknote') }}</span></div><div class="stat-value">{{ money(latest.d('gross')) }}</div><div class="stat-meta">{{ cur }} · {{ latest.run.label }}</div></div>
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">Tax and SSNIT</span><span class="stat-icon">{{ icon('landmark') }}</span></div><div class="stat-value">{{ money(latest.total_tax + latest.d('ssnit_employee')) }}</div><div class="stat-meta">{{ cur }} · {{ latest.run.label }}</div></div>
+</div>
+<section class="card">
+  <div class="card-header"><h2>All payslips</h2></div>
+  <div class="table-wrap"><table class="table table-stack">
+    <thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net pay</th><th class="actions"></th></tr></thead>
+    <tbody>{% for s in slips %}<tr>
+      <td class="cell-primary"><a href="{{ url_for('payroll.payslip', line_id=s.id) }}"><strong>{{ s.run.label }}</strong></a><div class="small muted">Paid {{ s.run.pay_date.strftime('%d %b %Y') }}</div></td>
+      <td data-label="Gross" class="num">{{ money(s.d('gross')) }}</td>
+      <td data-label="Deductions" class="num">{{ money(s.d('total_deductions')) }}</td>
+      <td data-label="Net pay" class="num"><strong>{{ money(s.d('net_pay')) }}</strong></td>
+      <td class="actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('payroll.payslip', line_id=s.id) }}">{{ icon('file-text', 'icon-sm') }}View</a><a class="btn btn-ghost btn-sm" href="{{ url_for('payroll.payslip_pdf', line_id=s.id) }}" aria-label="Download {{ s.run.label }} payslip as PDF">{{ icon('file-down', 'icon-sm') }}PDF</a></td>
+    </tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}
