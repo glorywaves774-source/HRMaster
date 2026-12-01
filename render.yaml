@@ -101,6 +101,8 @@ services:
       flask documents send-reminders && flask assistant purge-history && flask reports run-scheduled
       && flask billing run && flask notifications remind && flask notifications purge
       && flask notifications deliver && flask webhooks purge
+    # Optional keys (e-mail, SMS, Paystack, web push) are not linked here because Render cannot link an
+    # empty value. After setting one on the web service, add it to the cron jobs in the dashboard too.
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
@@ -137,42 +139,12 @@ services:
           name: hrmaster
           type: web
           envVarKey: APP_BASE_URL
-      - key: EMAIL_FROM
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: EMAIL_FROM
-      - key: RESEND_API_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: RESEND_API_KEY
-      - key: HUBTEL_CLIENT_ID
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: HUBTEL_CLIENT_ID
-      - key: HUBTEL_CLIENT_SECRET
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: HUBTEL_CLIENT_SECRET
-      - key: ARKESEL_API_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: ARKESEL_API_KEY
       - key: SMS_SENDER_ID
         fromService:
           name: hrmaster
           type: web
           envVarKey: SMS_SENDER_ID
 
-      - key: PAYSTACK_SECRET_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: PAYSTACK_SECRET_KEY
       - key: BILLING_SELLER_NAME
         fromService:
           name: hrmaster
@@ -183,31 +155,11 @@ services:
           name: hrmaster
           type: web
           envVarKey: BILLING_SELLER_ADDRESS
-      - key: BILLING_SELLER_TIN
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: BILLING_SELLER_TIN
-      - key: BILLING_SELLER_EMAIL
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: BILLING_SELLER_EMAIL
       - key: BILLING_VAT_REGISTERED
         fromService:
           name: hrmaster
           type: web
           envVarKey: BILLING_VAT_REGISTERED
-      - key: VAPID_PUBLIC_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: VAPID_PUBLIC_KEY
-      - key: VAPID_PRIVATE_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: VAPID_PRIVATE_KEY
       - key: VAPID_SUBJECT
         fromService:
           name: hrmaster
@@ -223,6 +175,8 @@ services:
     schedule: '*/5 * * * *'
     buildCommand: pip install -r requirements.txt
     startCommand: flask notifications deliver && flask webhooks deliver
+    # Optional keys (e-mail, SMS, Paystack, web push) are not linked here because Render cannot link an
+    # empty value. After setting one on the web service, add it to the cron jobs in the dashboard too.
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
@@ -259,46 +213,11 @@ services:
           name: hrmaster
           type: web
           envVarKey: APP_BASE_URL
-      - key: EMAIL_FROM
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: EMAIL_FROM
-      - key: RESEND_API_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: RESEND_API_KEY
-      - key: HUBTEL_CLIENT_ID
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: HUBTEL_CLIENT_ID
-      - key: HUBTEL_CLIENT_SECRET
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: HUBTEL_CLIENT_SECRET
-      - key: ARKESEL_API_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: ARKESEL_API_KEY
       - key: SMS_SENDER_ID
         fromService:
           name: hrmaster
           type: web
           envVarKey: SMS_SENDER_ID
-      - key: VAPID_PUBLIC_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: VAPID_PUBLIC_KEY
-      - key: VAPID_PRIVATE_KEY
-        fromService:
-          name: hrmaster
-          type: web
-          envVarKey: VAPID_PRIVATE_KEY
       - key: VAPID_SUBJECT
         fromService:
           name: hrmaster
